@@ -21,6 +21,128 @@
 
 
 module Memory_Wrapper(
+    input logic clk_i,
+    input logic [15:0] addr_o,
+    input  logic [7:0]  data_i, //data_o from CPU
+    output logic [7:0]  data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
+    input logic  rd_o,
+    input logic  wr_o  
+ );
+ logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena;
+ logic [7:0] oam_out, vram_out, wram_out;
+ logic [7:0] HRAM [127];
+ logic [7:0] IE;
+ logic [7:0] IO [128];
+ always_comb
+ begin
+    oam_ena = 1'b0;
+    vram_ena = 1'b0;
+    wram_ena = 1'b0;
+    IO_ena = 1'b0;
+    HRAM_ena = 1'b0;
+    IE_ena = 1'b0;
+    data_o = 8'b0;
+    if(16'h8000 <= addr_o && 16'h9FFF >= addr_o)
+    begin
+        vram_ena = 1'b1;
+        data_o = vram_out;
+    end
+    else if(16'hC000 <= addr_o && 16'hDFFF >= addr_o)
+    begin
+        wram_ena = 1'b1;
+        data_o = wram_out;
+    end
+    else if(16'hFE00 <= addr_o && 16'hFE9F >= addr_o)
+    begin
+        oam_ena = 1'b1;
+        data_o = oam_out;
+    end
+    else if(16'hFF00 <= addr_o && 16'hFF7F >= addr_o)
+    begin
+        IO_ena = 1'b1;
+        if(rd_o)
+            data_o = IO[addr_o[6:0]];
+    end
+    else if(16'hFF80 <= addr_o && 16'hFFFE >= addr_o)
+    begin
+        HRAM_ena = 1'b1;
+        if(rd_o)
+            data_o = HRAM[addr_o[6:0]];
+    end
+    else if(addr_o == 16'hFFFF)
+    begin
+        IE_ena = 1'b1; 
+        if(rd_o)
+            data_o = IE;
+    end
+ end
+ 
+ always_ff @(posedge clk_i)
+ begin
+    if(IO_ena)
+    begin
+        if(wr_o)
+        begin
+            IO[addr_o[6:0]] <= data_i;
+        end
+    end
+    else if(HRAM_ena)
+    begin
+        if(wr_o)
+        begin
+            HRAM[addr_o[6:0]] <= data_i;
+        end
+    end
+    else if(IE_ena)
+    begin
+        if(wr_o)
+        begin
+            IE <= data_i;
+        end
+    end
+ end
+OAM OAM_0 (
+  .clka(/*tbd*/),    // input wire clka
+  .ena( /*tbd*/),      // input wire ena
+  .wea(/*tbd*/),      // input wire [0 : 0] wea
+  .addra(/*tbd*/),  // input wire [7 : 0] addra
+  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .douta(/*tbd*/),  // output wire [7 : 0] douta
+  .clkb(clk_i),    // input wire clkb
+  .enb(oam_ena && (rd_o | wr_o)),      // input wire enb
+  .web(oam_ena && wr_o),      // input wire [0 : 0] web
+  .addrb(addr_o[7:0]),  // input wire [7 : 0] addrb
+  .dinb(data_i),    // input wire [7 : 0] dinb
+  .doutb(oam_out)  // output wire [7 : 0] doutb
+);
 
-    );
+VRAM VRAM_0 (
+  .clka(/*tbd*/),    // input wire clka
+  .ena(/*tbd*/),      // input wire ena
+  .wea(/*tbd*/),      // input wire [0 : 0] wea
+  .addra(/*tbd*/),  // input wire [13 : 0] addra
+  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .douta(/*tbd*/),  // output wire [7 : 0] douta
+  .clkb(clk_i),    // input wire clkb
+  .enb(vram_ena && (rd_o | wr_o)),      // input wire enb
+  .web(vram_ena && wr_o),      // input wire [0 : 0] web
+  .addrb(addr_o[13:0]),  // input wire [13 : 0] addrb
+  .dinb(data_i),    // input wire [7 : 0] dinb
+  .doutb(vram_out)  // output wire [7 : 0] doutb
+);
+
+WRAM WRAM_0 (
+  .clka(/*tbd*/),    // input wire clka
+  .ena(/*tbd*/),      // input wire ena
+  .wea(/*tbd*/),      // input wire [0 : 0] wea
+  .addra(/*tbd*/),  // input wire [14 : 0] addra
+  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .douta(/*tbd*/),  // output wire [7 : 0] douta
+  .clkb(clk_i),    // input wire clkb
+  .enb(wram_ena && (rd_o | wr_o)),      // input wire enb
+  .web(wram_ena && wr_o),      // input wire [0 : 0] web
+  .addrb(addr_o[14:0]),  // input wire [14 : 0] addrb
+  .dinb(data_i),    // input wire [7 : 0] dinb
+  .doutb(wram_out)  // output wire [7 : 0] doutb
+);
 endmodule
