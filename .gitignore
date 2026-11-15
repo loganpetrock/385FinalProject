@@ -1,0 +1,22 @@
+Vivado generated output
+.Xil/
+*.cache/
+*.runs/
+*.sim/
+*.hw/
+*.ip_user_files/
+
+Logs and temporary files
+*.jou
+*.log
+*.wdb
+*.str
+*.bit
+*.ltx
+*.tmp
+.backup.
+
+OS/editor files
+Thumbs.db
+.DS_Store
+.vscode/
