@@ -1,43 +1,33 @@
 `timescale 1ns / 1ps
-//////////////////////////////////////////////////////////////////////////////////
-// Company: 
-// Engineer: 
-// 
-// Create Date: 11/15/2026 07:34:59 PM
-// Design Name: 
-// Module Name: Latency_Controller
-// Project Name: 
-// Target Devices: 
-// Tool Versions: 
-// Description: 
-// 
-// Dependencies: 
-// 
-// Revision:
-// Revision 0.01 - File Created
-// Additional Comments:
-// 
-//////////////////////////////////////////////////////////////////////////////////
 
-
-module Latency_Controller(
-    input logic clk_i,
-    input logic [15:0] addr_o,
-    input  logic rst_n, //active low signal
-    input logic DDR3_check, //Ready Signal from External DDR3
-    output logic wait_n //active low signal
+// Generates the active-low WAIT input for the T80/SM83 core.
+//
+// Contract: ddr_ready_i must describe the response for the current cartridge
+// ROM read. The external DDR3 bridge is responsible for request generation,
+// clock-domain crossing, and holding read data stable when ready is asserted.
+module Latency_Controller (
+    input  logic [15:0] addr_i,
+    input  logic        rst_n_i,
+    input  logic        mreq_i,
+    input  logic        rd_i,
+    input  logic        ddr_ready_i,
+    output logic        wait_n_o
 );
-    always_ff @(posedge clk_i)
-    begin
-        if(rst_n == 1'b0)
-            wait_n <= 1'b1; //active low
-        else if(addr_o >= 16'h0000 && addr_o <= 16'h7FFF && DDR3_check == 1'b0)
-        begin
-            wait_n <= 1'b0;
-        end
-        else if(wait_n == 1'b0 && DDR3_check == 1'b1)
-            wait_n <= 1'b1;
+
+    logic cartridge_rom_read;
+
+    always_comb begin
+        // 0x0000-0x7FFF is the cartridge ROM window. Qualifying the address
+        // with MREQ and RD prevents an idle address or an MBC control write
+        // from unnecessarily freezing the CPU.
+        cartridge_rom_read = mreq_i && rd_i && (addr_i <= 16'h7FFF);
+
+        // WAIT_n must be valid before the edge on which T80 examines it.
+        // Registering this result on that same edge would stall one cycle late.
+        if (!rst_n_i)
+            wait_n_o = 1'b1;
         else
-            wait_n <= 1'b1;
-    end 
+            wait_n_o = !(cartridge_rom_read && !ddr_ready_i);
+    end
+
 endmodule
