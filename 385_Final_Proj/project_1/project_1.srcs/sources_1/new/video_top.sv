@@ -28,7 +28,7 @@ module video_top (
         .frame_start_o (frame_start_o)
     );
 
-    test_pattern pattern_inst (
+    test_pattern pattern_inst ( //test pattern 8 RGB colors 1280x720p
         .pixel_x_i     (pixel_x),
         .pixel_y_i     (pixel_y),
         .active_video_i(active_video_o),
