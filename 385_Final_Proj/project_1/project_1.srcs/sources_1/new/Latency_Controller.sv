@@ -30,7 +30,7 @@ module Latency_Controller(
     always_ff @(posedge clk_i)
     begin
         if(rst_n == 1'b0)
-            wait_n <= 1'b1;
+            wait_n <= 1'b1; //active low
         else if(addr_o >= 16'h0000 && addr_o <= 16'h7FFF && DDR3_check == 1'b0)
         begin
             wait_n <= 1'b0;
