@@ -3,21 +3,25 @@
 module Memory_Wrapper_tb();
 
     logic        clk_i;
+    logic        rst_n_i;
     logic [15:0] addr_o;
     logic [7:0]  data_i;
     logic [7:0]  data_o;
     logic        rd_o;
     logic        wr_o;
+    logic        mreq_i;
 
     int tests_run;
 
     Memory_Wrapper uut (
-        .clk_i (clk_i),
-        .addr_o(addr_o),
-        .data_i(data_i),
-        .data_o(data_o),
-        .rd_o  (rd_o),
-        .wr_o  (wr_o)
+        .rst_n_i(rst_n_i),
+        .clk_i  (clk_i),
+        .addr_o (addr_o),
+        .data_i (data_i),
+        .data_o (data_o),
+        .rd_o   (rd_o),
+        .wr_o   (wr_o),
+        .mreq_i (mreq_i)
     );
 
     // 100 MHz master clock.
@@ -81,9 +85,12 @@ module Memory_Wrapper_tb();
         data_i    = 8'h00;
         rd_o      = 1'b0;
         wr_o      = 1'b0;
+        mreq_i    = 1'b1;
+        rst_n_i   = 1'b0;
         tests_run = 0;
 
         repeat (2) @(posedge clk_i);
+        rst_n_i = 1'b1;
 
         // Check both boundaries of each BRAM-backed address region.
         write_byte(16'h8000, 8'h81);
@@ -115,11 +122,30 @@ module Memory_Wrapper_tb();
         write_byte(16'hFFFF, 8'h0F);
         expect_byte(16'hFFFF, 8'h0F, "IE");
 
-        // This wrapper intentionally returns zero for regions handled by the
-        // future cartridge/external-memory path and for the unusable range.
-        expect_byte(16'h0000, 8'h00, "Unmapped ROM");
+        // The current external-ROM placeholder returns 0xFF for a qualified
+        // cartridge read until the BRAM/DDR data path is implemented.
+        expect_byte(16'h0000, 8'hFF, "Placeholder ROM");
         expect_byte(16'hA000, 8'h00, "Unmapped cartridge RAM");
         expect_byte(16'hFEA0, 8'h00, "Unusable region");
+
+        // MREQ must qualify register-backed writes.
+        mreq_i = 1'b0;
+        write_byte(16'hFF80, 8'h3C);
+        mreq_i = 1'b1;
+        expect_byte(16'hFF80, 8'hA5, "MREQ-qualified HRAM");
+
+        // An unqualified ROM read must return the wrapper default, not the
+        // external-memory placeholder value.
+        @(negedge clk_i);
+        addr_o = 16'h0000;
+        rd_o   = 1'b1;
+        mreq_i = 1'b0;
+        #1;
+        tests_run++;
+        assert (data_o === 8'h00)
+            else $fatal(1, "Unqualified ROM read returned %02h", data_o);
+        rd_o   = 1'b0;
+        mreq_i = 1'b1;
 
         $display("PASS: all %0d memory-wrapper checks succeeded", tests_run);
         $finish;
