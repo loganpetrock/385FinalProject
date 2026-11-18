@@ -29,3 +29,27 @@ After generating the USB bitstream, export/update the hardware platform in
 Vitis and build the application using the files in `software/`. The software
 prints USB status and keycodes over UART and writes the current keyboard report
 to the GPIOs displayed on the two hexadecimal displays.
+
+## Combined HDMI + USB target
+
+The combined target keeps the standalone targets intact while placing both
+subsystems in one FPGA configuration:
+
+- source set: `combined_sources`
+- constraint set: `combined_constrs`
+- synthesis run: `combined_synth_1`
+- implementation run: `combined_impl_1`
+- top module: `gb_usb_top`
+
+Run `integrate_combined_sources.tcl` once to register it, then run
+`build_combined.tcl` to generate
+`project_1.runs/combined_impl_1/gb_usb_top.bit`.
+
+To embed the compiled USB application so both HDMI and USB start from one
+programming operation, pass the ELF as a Tcl argument:
+
+```
+vivado -mode batch -source build_combined.tcl -tclargs path/to/mb_usb.elf
+```
+
+This creates `project_1.runs/combined_impl_1/gb_usb_top_with_usb.bit`.

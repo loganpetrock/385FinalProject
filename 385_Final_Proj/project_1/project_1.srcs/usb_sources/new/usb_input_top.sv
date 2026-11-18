@@ -1,8 +1,8 @@
-// Standalone USB-keyboard hardware target for the final-project Vivado project.
-//
-// This top intentionally excludes the Game Boy/HDMI datapath.  It lets the
-// Lab 6 MicroBlaze USB host be built and demonstrated from project_1.xpr while
-// the combined single-bitstream integration is still in progress.
+// usb keyboard subsystem for final proj
+// operates as standalone USB target OR instantiated by gb_usb_top alongside hdmi datapath
+// for a combined bitstream showing keyboard input and hdmi output
+
+//Adapted from lab 6.2 (mb_usb_hdmi_top.sv)
 
 module usb_input_top (
     input  logic       Clk,
@@ -27,9 +27,8 @@ module usb_input_top (
     logic [31:0] keycode0_gpio;
     logic [31:0] keycode1_gpio;
 
-    // Show the eight hexadecimal digits written by the USB software to the
-    // first keycode GPIO.  This provides a hardware-visible keyboard check in
-    // addition to the UART messages printed by lw_usb_main.c.
+    // shows eight hexadecimal digits written by the usb software to first keycode GPIO
+    // provides physical output of keyboard vs just the uart terminal output
     hex_driver hex_upper (
         .clk      (Clk),
         .reset    (reset_rtl_0),
@@ -54,7 +53,7 @@ module usb_input_top (
         .gpio_usb_keycode_0_tri_o    (keycode0_gpio),
         .gpio_usb_keycode_1_tri_o    (keycode1_gpio),
         .gpio_usb_rst_tri_o          (gpio_usb_rst_tri_o),
-        // The block design reset is active low; the board button is active high.
+        // block design reset is active low -- the board button is active high
         .reset_rtl_0                 (~reset_rtl_0),
         .uart_rtl_0_rxd              (uart_rtl_0_rxd),
         .uart_rtl_0_txd              (uart_rtl_0_txd),
