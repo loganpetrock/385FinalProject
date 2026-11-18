@@ -5,6 +5,7 @@ set script_dir [file normalize [file dirname [info script]]]
 set project_dir [file normalize [file join $script_dir ..]]
 open_project [file join $project_dir project_1.xpr]
 
+set_property AUTO_INCREMENTAL_CHECKPOINT 0 [get_runs usb_synth_1]
 reset_run usb_synth_1
 launch_runs usb_synth_1 -jobs 4
 wait_on_run usb_synth_1

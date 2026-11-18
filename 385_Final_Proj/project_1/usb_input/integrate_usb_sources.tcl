@@ -52,5 +52,8 @@ if {[get_runs -quiet usb_impl_1] eq ""} {
         -parent_run usb_synth_1
 }
 
+# A portable project should not retain machine-local incremental checkpoints.
+set_property AUTO_INCREMENTAL_CHECKPOINT 0 [get_runs usb_synth_1]
+
 close_project
 exit

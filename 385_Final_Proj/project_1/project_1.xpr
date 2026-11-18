@@ -641,7 +641,7 @@
       <Report Name="ROUTE_DESIGN.REPORT_METHODOLOGY" Enabled="1"/>
       <RQSFiles/>
     </Run>
-    <Run Id="usb_synth_1" Type="Ft3:Synth" SrcSet="usb_sources" Part="xc7s50csga324-2" ConstrsSet="usb_constrs" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="true" WriteIncrSynthDcp="false" Dir="$PRUNDIR/usb_synth_1" IncludeInArchive="true" IsChild="false" AutoIncrementalDir="$PSRCDIR/utils_1/imports/usb_synth_1" AutoRQSDir="$PSRCDIR/utils_1/imports/usb_synth_1">
+    <Run Id="usb_synth_1" Type="Ft3:Synth" SrcSet="usb_sources" Part="xc7s50csga324-2" ConstrsSet="usb_constrs" Description="Vivado Synthesis Defaults" AutoIncrementalCheckpoint="false" WriteIncrSynthDcp="false" Dir="$PRUNDIR/usb_synth_1" IncludeInArchive="true" IsChild="false" AutoIncrementalDir="$PSRCDIR/utils_1/imports/usb_synth_1" AutoRQSDir="$PSRCDIR/utils_1/imports/usb_synth_1">
       <Strategy Version="1" Minor="2">
         <StratHandle Name="Vivado Synthesis Defaults" Flow="Vivado Synthesis 2022"/>
         <Step Id="synth_design"/>
