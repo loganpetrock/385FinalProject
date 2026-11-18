@@ -3,7 +3,7 @@
     "design_info": {
       "boundary_crc": "0xA518780986934ED0",
       "device": "xc7s50csga324-2",
-      "gen_directory": "../../../../lab_6_1_tutorial.gen/sources_1/bd/mb_block",
+      "gen_directory": "../../../../project_1.gen/usb_sources/bd/mb_block",
       "name": "mb_block",
       "rev_ctrl_bd_flag": "RevCtrlBdOff",
       "synth_flow_mode": "Hierarchical",

@@ -8,6 +8,7 @@ set project_file [file join $project_dir project_1.xpr]
 set source_root [file join $project_dir project_1.srcs]
 
 open_project $project_file
+set_property MEM.ENABLE_MEMORY_MAP_GENERATION 0 [current_project]
 
 if {[get_filesets -quiet usb_sources] eq ""} {
     create_fileset -srcset usb_sources
@@ -54,6 +55,15 @@ if {[get_runs -quiet usb_impl_1] eq ""} {
 
 # A portable project should not retain machine-local incremental checkpoints.
 set_property AUTO_INCREMENTAL_CHECKPOINT 0 [get_runs usb_synth_1]
+
+# The USB application is downloaded over JTAG rather than embedded in the
+# bitstream. Excluding generated ELF/BMM files also keeps their MicroBlaze
+# scope from leaking into the independent Game Boy implementation run.
+set usb_bd [get_files -quiet */usb_sources/bd/mb_block/mb_block.bd]
+generate_target all $usb_bd
+foreach generated_file [get_files -all -quiet -filter {FILE_TYPE == "BMM" || FILE_TYPE == "ELF"}] {
+    set_property USED_IN_IMPLEMENTATION false $generated_file
+}
 
 close_project
 exit
