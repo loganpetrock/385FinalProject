@@ -10,6 +10,7 @@ module Memory_Wrapper_tb();
     logic        rd_o;
     logic        wr_o;
     logic        mreq_i;
+    logic        ddr3_r_o;
 
     int tests_run;
 
@@ -21,7 +22,8 @@ module Memory_Wrapper_tb();
         .data_o (data_o),
         .rd_o   (rd_o),
         .wr_o   (wr_o),
-        .mreq_i (mreq_i)
+        .mreq_i (mreq_i),
+        .ddr3_r_o(ddr3_r_o)
     );
 
     // 100 MHz master clock.
@@ -47,6 +49,44 @@ module Memory_Wrapper_tb();
 
         @(negedge clk_i);
         wr_o = 1'b0;
+    endtask
+
+    // The test ROM is a synchronous BRAM. Its data is visible after the
+    // first rising edge and the wrapper releases its ready signal after the
+    // second, matching the latency used by CPU_top.
+    task automatic expect_rom_byte(
+        input logic [15:0] address,
+        input logic [7:0]  expected
+    );
+        @(negedge clk_i);
+        addr_o = address;
+        rd_o   = 1'b1;
+        wr_o   = 1'b0;
+
+        @(posedge clk_i);
+        #1;
+        assert (data_o === expected)
+            else $fatal(1,
+                "Test ROM read failed at 0x%04h: expected 0x%02h, received 0x%02h",
+                address, expected, data_o);
+        assert (ddr3_r_o === 1'b0)
+            else $fatal(1, "Test ROM ready asserted too early at 0x%04h", address);
+
+        @(posedge clk_i);
+        #1;
+        tests_run++;
+        assert (ddr3_r_o === 1'b1)
+            else $fatal(1, "Test ROM ready did not assert at 0x%04h", address);
+
+        @(negedge clk_i);
+        rd_o = 1'b0;
+
+        // Account for both stages of the wrapper's ready pipeline returning
+        // to idle before beginning another ROM transaction.
+        repeat (2) @(posedge clk_i);
+        #1;
+        assert (ddr3_r_o === 1'b0)
+            else $fatal(1, "Test ROM ready did not return low after a read");
     endtask
 
     // All implemented regions are checked after one rising edge. This covers
@@ -90,6 +130,9 @@ module Memory_Wrapper_tb();
         tests_run = 0;
 
         repeat (2) @(posedge clk_i);
+        #1;
+        assert (ddr3_r_o === 1'b0)
+            else $fatal(1, "ROM ready was not reset");
         rst_n_i = 1'b1;
 
         // Check both boundaries of each BRAM-backed address region.
@@ -122,9 +165,10 @@ module Memory_Wrapper_tb();
         write_byte(16'hFFFF, 8'h0F);
         expect_byte(16'hFFFF, 8'h0F, "IE");
 
-        // The current external-ROM placeholder returns 0xFF for a qualified
-        // cartridge read until the BRAM/DDR data path is implemented.
-        expect_byte(16'h0000, 8'hFF, "Placeholder ROM");
+        // Verify the first and last bytes of the checkpoint program along
+        // with the ROM-ready latency added by the integration.
+        expect_rom_byte(16'h0000, 8'h3E);
+        expect_rom_byte(16'h000A, 8'hFE);
         expect_byte(16'hA000, 8'h00, "Unmapped cartridge RAM");
         expect_byte(16'hFEA0, 8'h00, "Unusable region");
 

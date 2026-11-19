@@ -30,23 +30,24 @@ module CPU_top_tb;
     logic        stalled_iorq;
 
     logic        previous_rom_read_valid = 1'b0;
-    logic [7:0]  previous_rom_index;
-    logic [7:0]  expected_next_rom_index = 8'h00;
+    logic [15:0] previous_rom_address;
+    logic [15:0] expected_next_rom_address = 16'h0000;
+    logic        current_fetch_stalled = 1'b0;
     integer     cycles = 0;
 
-    function automatic logic [7:0] expected_rom_byte(input logic [7:0] index);
-        case (index)
-            8'h00: expected_rom_byte = 8'h3E; // LD A,$42
-            8'h01: expected_rom_byte = 8'h42;
-            8'h02: expected_rom_byte = 8'hEA; // LD ($C000),A
-            8'h03: expected_rom_byte = 8'h00;
-            8'h04: expected_rom_byte = 8'hC0;
-            8'h05: expected_rom_byte = 8'hFA; // LD A,($C000)
-            8'h06: expected_rom_byte = 8'h00;
-            8'h07: expected_rom_byte = 8'hC0;
-            8'h08: expected_rom_byte = 8'h47; // LD B,A
-            8'h09: expected_rom_byte = 8'h18; // JR -2, loop at $0009/$0109
-            8'h0A: expected_rom_byte = 8'hFE;
+    function automatic logic [7:0] expected_rom_byte(input logic [15:0] address);
+        case (address)
+            16'h0000: expected_rom_byte = 8'h3E; // LD A,$42
+            16'h0001: expected_rom_byte = 8'h42;
+            16'h0002: expected_rom_byte = 8'hEA; // LD ($C000),A
+            16'h0003: expected_rom_byte = 8'h00;
+            16'h0004: expected_rom_byte = 8'hC0;
+            16'h0005: expected_rom_byte = 8'hFA; // LD A,($C000)
+            16'h0006: expected_rom_byte = 8'h00;
+            16'h0007: expected_rom_byte = 8'hC0;
+            16'h0008: expected_rom_byte = 8'h47; // LD B,A
+            16'h0009: expected_rom_byte = 8'h18; // JR -2, loop at $0009
+            16'h000A: expected_rom_byte = 8'hFE;
             default: expected_rom_byte = 8'h00; // NOP padding
         endcase
     endfunction
@@ -57,11 +58,16 @@ module CPU_top_tb;
         cycles = cycles + 1;
         if (rst_n_i) begin
             if (dut.mreq_o === 1'b1 && dut.rd_o === 1'b1 &&
+                dut.addr_o <= 16'h7FFF && dut.wait_n_i === 1'b0) begin
+                current_fetch_stalled = 1'b1;
+            end
+
+            if (dut.mreq_o === 1'b1 && dut.rd_o === 1'b1 &&
                 dut.addr_o <= 16'h7FFF && dut.wait_n_i === 1'b1) begin
-                if (dut.data_i !== expected_rom_byte(dut.addr_o[7:0])) begin
+                if (dut.data_i !== expected_rom_byte(dut.addr_o)) begin
                     $fatal(1, "ROM data mismatch at CPU address %04h: got %02h expected %02h",
                            dut.addr_o, dut.data_i,
-                           expected_rom_byte(dut.addr_o[7:0]));
+                           expected_rom_byte(dut.addr_o));
                 end
 
                 if (dut.addr_o[7:0] <= 8'h0A)
@@ -70,21 +76,27 @@ module CPU_top_tb;
                 // Ignore repeated samples of the same held bus cycle, but
                 // check every new accepted ROM address in program order.
                 if (!previous_rom_read_valid ||
-                    previous_rom_index != dut.addr_o[7:0]) begin
-                    if (dut.addr_o[7:0] !== expected_next_rom_index) begin
-                        $fatal(1, "Unexpected ROM fetch address %04h (offset %02h); expected offset %02h",
-                               dut.addr_o, dut.addr_o[7:0], expected_next_rom_index);
+                    previous_rom_address != dut.addr_o) begin
+                    if (!current_fetch_stalled) begin
+                        $fatal(1, "ROM fetch at %04h was accepted without a WAIT_n stall",
+                               dut.addr_o);
+                    end
+                    if (dut.addr_o !== expected_next_rom_address) begin
+                        $fatal(1, "Unexpected ROM fetch address %04h; expected %04h",
+                               dut.addr_o, expected_next_rom_address);
                     end
                     if (previous_rom_read_valid &&
-                        previous_rom_index == 8'h0A && dut.addr_o[7:0] == 8'h09)
+                        previous_rom_address == 16'h000A &&
+                        dut.addr_o == 16'h0009)
                         loop_seen = 1'b1;
 
-                    previous_rom_index = dut.addr_o[7:0];
+                    previous_rom_address = dut.addr_o;
                     previous_rom_read_valid = 1'b1;
-                    if (dut.addr_o[7:0] == 8'h0A)
-                        expected_next_rom_index = 8'h09;
+                    current_fetch_stalled = 1'b0;
+                    if (dut.addr_o == 16'h000A)
+                        expected_next_rom_address = 16'h0009;
                     else
-                        expected_next_rom_index = dut.addr_o[7:0] + 8'h01;
+                        expected_next_rom_address = dut.addr_o + 16'h0001;
                 end
                 if (dut.ddr3_r_o === 1'b1)
                     resume_seen = 1'b1;
@@ -141,6 +153,12 @@ module CPU_top_tb;
 
     initial begin
         repeat (5) @(posedge clk_i);
+        #1;
+        if (dut.ddr3_r_o !== 1'b0)
+            $fatal(1, "ROM-ready signal was not cleared during reset");
+        if (dut.wait_n_i !== 1'b1)
+            $fatal(1, "WAIT_n was not inactive during reset");
+        @(negedge clk_i);
         rst_n_i = 1'b1;
 
         // Wait for program execution through the loop, with a hard timeout.
