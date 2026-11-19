@@ -37,9 +37,10 @@ module CPU_top(
     logic m1_o;
     logic halt_o;
     logic stop_o;
+    logic ddr3_r_o;
     assign clken_i = 1'b1;
     assign int_n_i = 1'b1;
     sm83_wrapper CPU(.*);
-    Memory_Wrapper BRAM_Unit(.rst_n_i(rst_n_i), .clk_i(clk_i), .addr_o(addr_o), .data_i(data_o), .data_o(data_i), .rd_o(rd_o), .wr_o(wr_o), .mreq_i(mreq_o));
-    Latency_Controller Latency(.addr_i(addr_o), .rst_n_i(rst_n_i), .mreq_i(mreq_o), .rd_i(rd_o), .wait_n_o(wait_n_i));//.ddr_ready() signal not available yet
+    Memory_Wrapper BRAM_Unit(.rst_n_i(rst_n_i), .clk_i(clk_i), .addr_o(addr_o), .data_i(data_o), .data_o(data_i), .rd_o(rd_o), .wr_o(wr_o), .mreq_i(mreq_o),.ddr3_r_o(ddr3_r_o));
+    Latency_Controller Latency(.addr_i(addr_o), .rst_n_i(rst_n_i), .mreq_i(mreq_o), .rd_i(rd_o), .wait_n_o(wait_n_i), .ddr_ready_i(ddr3_r_o));//.ddr_ready() signal not available yet
 endmodule

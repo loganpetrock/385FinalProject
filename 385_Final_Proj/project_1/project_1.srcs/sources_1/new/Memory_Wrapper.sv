@@ -28,14 +28,15 @@ module Memory_Wrapper(
     output logic [7:0]  data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
     input logic  rd_o,
     input logic  wr_o,
-    input logic mreq_i
+    input logic mreq_i,
+    output logic ddr3_r_o
  );
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena;
- logic [7:0] oam_out, vram_out, wram_out, DDR3_out;
+ logic ddr3_r_o_1; //meant to simulate delay
+ logic [7:0] oam_out, vram_out, wram_out, DDR3_out, Test_ROM_out;
  logic [7:0] HRAM [127];
  logic [7:0] IE;
  logic [7:0] IO [128];
- 
  always_comb
  begin
     oam_ena = 1'b0;
@@ -52,9 +53,8 @@ module Memory_Wrapper(
         DDR3_ena = 1'b1;
         if(mreq_i && rd_o)
         begin
-            data_o = 8'b11111111;
+            data_o = Test_ROM_out;
         end
-        //set data_o to be data out from DDR3
     end
     else if(16'h8000 <= addr_o && 16'h9FFF >= addr_o)
     begin
@@ -93,35 +93,53 @@ module Memory_Wrapper(
  
  always_ff @(posedge clk_i)
  begin
-    if(IO_ena)
+    if(~rst_n_i)
     begin
-        if(mreq_i && wr_o)
-        begin
-            IO[addr_o[6:0]] <= data_i;
-        end
+    ddr3_r_o_1 <= 1'b0;
+    ddr3_r_o <= 1'b0;
     end
-    else if(HRAM_ena)
+    else
     begin
-        if(mreq_i && wr_o)
+        if(DDR3_ena && (mreq_i && (rd_o)))
         begin
-            HRAM[addr_o[6:0]] <= data_i;
+            ddr3_r_o_1 <= 1'b1;
+            ddr3_r_o <= ddr3_r_o_1;
         end
-    end
-    else if(IE_ena)
-    begin
-        if(mreq_i && wr_o)
+        else
         begin
-            IE <= data_i;
+            ddr3_r_o_1 <= 1'b0;
+            ddr3_r_o <= ddr3_r_o_1;
+        end
+        if(IO_ena)
+        begin
+            if(mreq_i && wr_o)
+            begin
+                IO[addr_o[6:0]] <= data_i;
+            end
+        end
+        else if(HRAM_ena)
+        begin
+            if(mreq_i && wr_o)
+            begin
+                HRAM[addr_o[6:0]] <= data_i;
+            end
+        end
+        else if(IE_ena)
+        begin
+            if(mreq_i && wr_o)
+            begin
+                IE <= data_i;
+            end
         end
     end
  end
 
 OAM OAM_0 (
-  .clka(/*tbd*/),    // input wire clka
-  .ena( /*tbd*/),      // input wire ena
-  .wea(/*tbd*/),      // input wire [0 : 0] wea
-  .addra(/*tbd*/),  // input wire [7 : 0] addra
-  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .clka(1'b0/*tbd*/),    // input wire clka
+  .ena(1'b0/*tbd*/),      // input wire ena
+  .wea(1'b0/*tbd*/),      // input wire [0 : 0] wea
+  .addra(8'b0/*tbd*/),  // input wire [7 : 0] addra
+  .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
   .clkb(clk_i),    // input wire clkb
   .enb(oam_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
@@ -132,11 +150,11 @@ OAM OAM_0 (
 );
 
 VRAM VRAM_0 (
-  .clka(/*tbd*/),    // input wire clka
-  .ena(/*tbd*/),      // input wire ena
-  .wea(/*tbd*/),      // input wire [0 : 0] wea
-  .addra(/*tbd*/),  // input wire [13 : 0] addra
-  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .clka(1'b0/*tbd*/),    // input wire clka
+  .ena(1'b0/*tbd*/),      // input wire ena
+  .wea(1'b0/*tbd*/),      // input wire [0 : 0] wea
+  .addra(14'b0/*tbd*/),  // input wire [13 : 0] addra
+  .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
   .clkb(clk_i),    // input wire clkb
   .enb(vram_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
@@ -147,11 +165,11 @@ VRAM VRAM_0 (
 );
 
 WRAM WRAM_0 (
-  .clka(/*tbd*/),    // input wire clka
-  .ena(/*tbd*/),      // input wire ena
-  .wea(/*tbd*/),      // input wire [0 : 0] wea
-  .addra(/*tbd*/),  // input wire [14 : 0] addra
-  .dina(/*tbd*/),    // input wire [7 : 0] dina
+  .clka(1'b0/*tbd*/),    // input wire clka
+  .ena(1'b0/*tbd*/),      // input wire ena
+  .wea(1'b0/*tbd*/),      // input wire [0 : 0] wea
+  .addra(15'b0/*tbd*/),  // input wire [14 : 0] addra
+  .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
   .clkb(clk_i),    // input wire clkb
   .enb(wram_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
@@ -160,4 +178,20 @@ WRAM WRAM_0 (
   .dinb(data_i),    // input wire [7 : 0] dinb
   .doutb(wram_out)  // output wire [7 : 0] doutb
 );
+
+Test_ROM Test_ROM_0 (
+  .clka(1'b0/*tbd*/),    // input wire clka
+  .ena(1'b0/*tbd*/),      // input wire ena
+  .wea(1'b0/*tbd*/),      // input wire [0 : 0] wea
+  .addra(8'b0/*tbd*/),  // input wire [7 : 0] addra
+  .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
+  .douta(/*tbd*/),  // output wire [7 : 0] douta
+  .clkb(clk_i),    // input wire clkb
+  .enb(DDR3_ena && (mreq_i && (rd_o))),      // input wire enb
+  .web(1'b0),      // input wire [0 : 0] web
+  .addrb(addr_o[7:0]),  // input wire [7 : 0] addrb
+  .dinb(data_i),    // input wire [7 : 0] dinb
+  .doutb(Test_ROM_out)  // output wire [7 : 0] doutb
+);
+
 endmodule
