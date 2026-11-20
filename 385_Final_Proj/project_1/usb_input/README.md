@@ -42,14 +42,26 @@ subsystems in one FPGA configuration:
 - top module: `gb_usb_top`
 
 Run `integrate_combined_sources.tcl` once to register it, then run
-`build_combined.tcl` to generate
-`project_1.runs/combined_impl_1/gb_usb_top.bit`.
+`build_combined.tcl`. The script synthesizes and implements the combined
+hardware, then embeds the verified firmware from `firmware/mb_usb.elf` to
+generate `project_1.runs/combined_impl_1/gb_usb_top_with_usb.bit`.
 
-To embed the compiled USB application so both HDMI and USB start from one
-programming operation, pass the ELF as a Tcl argument:
+To test a newly compiled USB application instead of the bundled verified
+firmware, pass its ELF as a Tcl argument:
 
 ```
 vivado -mode batch -source build_combined.tcl -tclargs path/to/mb_usb.elf
 ```
 
-This creates `project_1.runs/combined_impl_1/gb_usb_top_with_usb.bit`.
+This also creates `project_1.runs/combined_impl_1/gb_usb_top_with_usb.bit`.
+
+From PowerShell at the repository root, the complete reproducible build is:
+
+```
+& C:\Xilinx\Vivado\2022.2\bin\vivado.bat `
+  -mode batch `
+  -source .\385_Final_Proj\project_1\usb_input\build_combined.tcl
+```
+
+Program `gb_usb_top_with_usb.bit`, not the base `gb_usb_top.bit`. The base
+image contains only the MicroBlaze bootloop and therefore cannot read keys.

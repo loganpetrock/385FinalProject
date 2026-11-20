@@ -2,6 +2,10 @@
 # Usage:
 #   vivado -mode batch -source build_combined.tcl
 #   vivado -mode batch -source build_combined.tcl -tclargs path/to/mb_usb.elf
+#
+# With no argument, the script embeds the verified firmware stored in
+# usb_input/firmware/mb_usb.elf. An explicit ELF argument may be supplied to
+# test a newly compiled firmware image.
 
 set script_dir [file normalize [file dirname [info script]]]
 set project_dir [file normalize [file join $script_dir ..]]
@@ -27,23 +31,37 @@ puts "Combined hardware bitstream: $base_bit"
 
 if {$argc > 0} {
     set usb_elf [file normalize [lindex $argv 0]]
-    if {![file exists $usb_elf]} {
-        error "USB ELF does not exist: $usb_elf"
-    }
+} else {
+    set usb_elf [file normalize [file join $script_dir firmware mb_usb.elf]]
+}
 
-    set mem_info [file join $run_dir gb_usb_top.mmi]
-    set programmed_bit [file join $run_dir gb_usb_top_with_usb.bit]
-    update_mem \
+if {![file exists $usb_elf]} {
+    error "USB ELF does not exist: $usb_elf"
+}
+
+set mem_info [file join $run_dir gb_usb_top.mmi]
+set programmed_bit [file join $run_dir gb_usb_top_with_usb.bit]
+set updatemem_cmd [auto_execok updatemem]
+if {$updatemem_cmd eq ""} {
+    error "Could not find the Vivado updatemem utility on PATH"
+}
+
+# Vivado 2022.2 does not expose update_mem as a Tcl command in every licensed
+# installation, so invoke the standalone utility that ships beside Vivado.
+if {[catch {
+    exec {*}$updatemem_cmd \
         -force \
         -meminfo $mem_info \
         -data $usb_elf \
         -proc usb_system/microblaze_usb/microblaze_0 \
         -bit $base_bit \
         -out $programmed_bit
-    puts "Combined HDMI + running USB bitstream: $programmed_bit"
-} else {
-    puts "No ELF supplied; the base bitstream contains the MicroBlaze bootloop only."
+} updatemem_output]} {
+    error "Failed to embed USB firmware:\n$updatemem_output"
 }
+puts $updatemem_output
+puts "Embedded USB firmware: $usb_elf"
+puts "Combined HDMI + running USB bitstream: $programmed_bit"
 
 close_project
 exit

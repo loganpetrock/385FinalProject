@@ -18,6 +18,10 @@
 *.tmp
 *.backup.*
 
+# Keep the verified MicroBlaze USB demo firmware so a fresh checkout can
+# reproduce the complete HDMI + keyboard bitstream without a Vitis rebuild.
+!385_Final_Proj/project_1/usb_input/firmware/mb_usb.elf
+
 # OS/editor files
 Thumbs.db
 .DS_Store
