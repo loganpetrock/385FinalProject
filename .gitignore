@@ -8,6 +8,7 @@
 *.ip_user_files/
 
 # Logs and temporary files
+/tmp/
 *.jou
 *.log
 *.wdb

@@ -8,7 +8,10 @@ set "SOURCE_DIR=%PROJECT_DIR%\project_1.srcs\sources_1\new"
 set "SIM_DIR=%PROJECT_DIR%\project_1.srcs\sim_1\new"
 set "WORK_DIR=%PROJECT_DIR%\project_1.sim\cpu_regression"
 
-if not exist "%WORK_DIR%" mkdir "%WORK_DIR%"
+if exist "%WORK_DIR%" rmdir /s /q "%WORK_DIR%"
+if errorlevel 1 goto :failed_before_pushd
+mkdir "%WORK_DIR%"
+if errorlevel 1 goto :failed_before_pushd
 pushd "%WORK_DIR%"
 
 call "%VIVADO_BIN%\xvhdl.bat" ^
@@ -42,4 +45,9 @@ exit /b 0
 set "TEST_EXIT=%ERRORLEVEL%"
 echo CPU regression failed with exit code %TEST_EXIT%.
 popd
+exit /b %TEST_EXIT%
+
+:failed_before_pushd
+set "TEST_EXIT=%ERRORLEVEL%"
+echo CPU regression setup failed with exit code %TEST_EXIT%.
 exit /b %TEST_EXIT%

@@ -16,6 +16,14 @@ open_project [file join $project_dir project_1.xpr]
 set_property MEM.ENABLE_MEMORY_MAP_GENERATION 1 [current_project]
 set_property AUTO_INCREMENTAL_CHECKPOINT 0 [get_runs combined_synth_1]
 
+# Generated block-design products are intentionally excluded from Git. Create
+# them at the portable project-local path before starting a fresh-machine build.
+set usb_bd [get_files -quiet */usb_sources/bd/mb_block/mb_block.bd]
+if {$usb_bd eq ""} {
+    error "Could not find the mb_block MicroBlaze block design"
+}
+generate_target all $usb_bd
+
 reset_run combined_synth_1
 launch_runs combined_impl_1 -to_step write_bitstream -jobs 4
 wait_on_run combined_impl_1
