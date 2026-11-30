@@ -22,10 +22,13 @@
 
 module Memory_Wrapper(
     input logic rst_n_i,
-    input logic clk_i,
+    input logic cpu_clk_i,
+    input logic ppu_clk_i,
     input logic [15:0] addr_o,
+    input logic [15:0] ppu_addr_o,
     input  logic [7:0]  data_i, //data_o from CPU
     output logic [7:0]  data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
+    output logic [7:0]  ppu_data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
     input logic  rd_o,
     input logic  wr_o,
     input logic mreq_i,
@@ -34,13 +37,13 @@ module Memory_Wrapper(
     input logic [7:0] buttons_pressed_low,
     output logic ddr3_r_o
  );
- logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena;
+ logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena, PPU_ena;
  logic ddr3_r_o_1; //meant to simulate delay
- logic [7:0] oam_out, vram_out, wram_out, DDR3_out, Test_ROM_out;
+ logic [7:0] oam_out, vram_out, wram_out, DDR3_out, Test_ROM_out, PPU_o;
  logic [7:0] HRAM [127];
  logic [7:0] IE;
  logic [7:0] IO [128];
- always_comb
+ always_comb //CPU ADDR + Enable Signals
  begin
     oam_ena = 1'b0;
     vram_ena = 1'b0;
@@ -112,7 +115,19 @@ module Memory_Wrapper(
     end
  end
  
- always_ff @(posedge clk_i)
+ always_comb //NON CPU addr + enable
+ begin
+    PPU_ena = 1'b0;
+    ppu_data_o = 8'b0;
+    if(16'h8000 <= ppu_addr_o && 16'h9FFF >= ppu_addr_o)
+    begin
+        PPU_ena = 1'b1;
+        ppu_data_o = PPU_o;
+
+    end
+ end
+
+ always_ff @(posedge cpu_clk_i)
  begin
     if(~rst_n_i)
     begin
@@ -168,7 +183,7 @@ OAM OAM_0 (
   .addra(8'b0/*tbd*/),  // input wire [7 : 0] addra
   .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
-  .clkb(clk_i),    // input wire clkb
+  .clkb(cpu_clk_i),    // input wire clkb
   .enb(oam_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
   .web(oam_ena && (mreq_i && wr_o)),      // input wire [0 : 0] web
   .addrb(addr_o[7:0]),  // input wire [7 : 0] addrb
@@ -177,13 +192,13 @@ OAM OAM_0 (
 );
 
 VRAM VRAM_0 (
-  .clka(1'b0/*tbd*/),    // input wire clka
-  .ena(1'b0/*tbd*/),      // input wire ena
+  .clka(ppu_clk_i),    // input wire clka
+  .ena(PPU_ena),      // input wire ena
   .wea(1'b0/*tbd*/),      // input wire [0 : 0] wea
-  .addra(14'b0/*tbd*/),  // input wire [13 : 0] addra
+  .addra(ppu_addr_o[13:0]),  // input wire [13 : 0] addra
   .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
-  .douta(/*tbd*/),  // output wire [7 : 0] douta
-  .clkb(clk_i),    // input wire clkb
+  .douta(PPU_o),  // output wire [7 : 0] douta
+  .clkb(cpu_clk_i),    // input wire clkb
   .enb(vram_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
   .web(vram_ena && (mreq_i && wr_o)),      // input wire [0 : 0] web
   .addrb(addr_o[13:0]),  // input wire [13 : 0] addrb
@@ -198,7 +213,7 @@ WRAM WRAM_0 (
   .addra(15'b0/*tbd*/),  // input wire [14 : 0] addra
   .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
-  .clkb(clk_i),    // input wire clkb
+  .clkb(cpu_clk_i),    // input wire clkb
   .enb(wram_ena && (mreq_i && (rd_o | wr_o))),      // input wire enb
   .web(wram_ena && (mreq_i && wr_o)),      // input wire [0 : 0] web
   .addrb(addr_o[14:0]),  // input wire [14 : 0] addrb
@@ -213,7 +228,7 @@ Test_ROM Test_ROM_0 (
   .addra(8'b0/*tbd*/),  // input wire [7 : 0] addra
   .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
-  .clkb(clk_i),    // input wire clkb
+  .clkb(cpu_clk_i),    // input wire clkb
   .enb(DDR3_ena && (mreq_i && (rd_o))),      // input wire enb
   .web(1'b0),      // input wire [0 : 0] web
   .addrb(addr_o[7:0]),  // input wire [7 : 0] addrb

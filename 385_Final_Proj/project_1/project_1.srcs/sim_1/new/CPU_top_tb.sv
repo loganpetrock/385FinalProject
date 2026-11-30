@@ -6,11 +6,15 @@
 module CPU_top_tb;
     logic clk_i = 1'b0;
     logic rst_n_i = 1'b0;
+    logic [7:0] ppu_data_o;
 
     CPU_top dut (
         .clk_i               (clk_i),
         .rst_n_i             (rst_n_i),
-        .buttons_pressed_low (8'hFF)
+        .buttons_pressed_low (8'hFF),
+        .ppu_clk_i           (clk_i),
+        .ppu_addr_o          (16'h8000),
+        .ppu_data_o          (ppu_data_o)
     );
 
     always #5 clk_i = ~clk_i;

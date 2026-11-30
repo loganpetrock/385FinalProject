@@ -11,16 +11,21 @@ module Memory_Wrapper_tb();
     logic        wr_o;
     logic        mreq_i;
     logic [7:0]  buttons_pressed_low;
+    logic [15:0] ppu_addr_o;
+    logic [7:0]  ppu_data_o;
     logic        ddr3_r_o;
 
     int tests_run;
 
     Memory_Wrapper uut (
         .rst_n_i(rst_n_i),
-        .clk_i  (clk_i),
+        .cpu_clk_i(clk_i),
+        .ppu_clk_i(clk_i),
         .addr_o (addr_o),
+        .ppu_addr_o(ppu_addr_o),
         .data_i (data_i),
         .data_o (data_o),
+        .ppu_data_o(ppu_data_o),
         .rd_o   (rd_o),
         .wr_o   (wr_o),
         .mreq_i (mreq_i),
@@ -51,6 +56,29 @@ module Memory_Wrapper_tb();
 
         @(negedge clk_i);
         wr_o = 1'b0;
+    endtask
+
+    // VRAM port A is reserved for the PPU and uses Game Boy addresses in the
+    // 0x8000-0x9FFF range. Its synchronous data appears after a rising edge.
+    task automatic expect_ppu_vram_byte(
+        input logic [15:0] address,
+        input logic [7:0]  expected
+    );
+        @(negedge clk_i);
+        ppu_addr_o = address;
+
+        @(posedge clk_i);
+        #1;
+
+        tests_run++;
+        assert (ppu_data_o === expected)
+            else $fatal(
+                1,
+                "PPU VRAM read failed at 0x%04h: expected 0x%02h, received 0x%02h",
+                address,
+                expected,
+                ppu_data_o
+            );
     endtask
 
     // The test ROM is a synchronous BRAM. Its data is visible after the
@@ -129,6 +157,7 @@ module Memory_Wrapper_tb();
         wr_o      = 1'b0;
         mreq_i    = 1'b1;
         buttons_pressed_low = 8'hFF;
+        ppu_addr_o = 16'h0000;
         rst_n_i   = 1'b0;
         tests_run = 0;
 
@@ -143,6 +172,8 @@ module Memory_Wrapper_tb();
         write_byte(16'h9FFF, 8'h9F);
         expect_byte(16'h8000, 8'h81, "VRAM");
         expect_byte(16'h9FFF, 8'h9F, "VRAM");
+        expect_ppu_vram_byte(16'h8000, 8'h81);
+        expect_ppu_vram_byte(16'h9FFF, 8'h9F);
 
         write_byte(16'hC000, 8'h42);
         write_byte(16'hDFFF, 8'hDF);
