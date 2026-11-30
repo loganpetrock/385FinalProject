@@ -22,7 +22,8 @@
 
 module CPU_top(
     input  logic        clk_i,
-    input  logic        rst_n_i
+    input  logic        rst_n_i,
+    input  logic [7:0]  buttons_pressed_low
     );
     logic [15:0] addr_o;
     logic [7:0] data_i;
@@ -41,6 +42,6 @@ module CPU_top(
     assign clken_i = 1'b1;
     assign int_n_i = 1'b1;
     sm83_wrapper CPU(.*);
-    Memory_Wrapper BRAM_Unit(.rst_n_i(rst_n_i), .clk_i(clk_i), .addr_o(addr_o), .data_i(data_o), .data_o(data_i), .rd_o(rd_o), .wr_o(wr_o), .mreq_i(mreq_o),.ddr3_r_o(ddr3_r_o));
+    Memory_Wrapper BRAM_Unit(.rst_n_i(rst_n_i), .clk_i(clk_i), .addr_o(addr_o), .data_i(data_o), .data_o(data_i), .rd_o(rd_o), .wr_o(wr_o), .mreq_i(mreq_o), .buttons_pressed_low(buttons_pressed_low), .ddr3_r_o(ddr3_r_o));
     Latency_Controller Latency(.addr_i(addr_o), .rst_n_i(rst_n_i), .mreq_i(mreq_o), .rd_i(rd_o), .wait_n_o(wait_n_i), .ddr_ready_i(ddr3_r_o));//.ddr_ready() signal not available yet
 endmodule

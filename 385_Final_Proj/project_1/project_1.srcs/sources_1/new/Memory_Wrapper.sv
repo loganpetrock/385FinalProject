@@ -29,7 +29,9 @@ module Memory_Wrapper(
     input logic  rd_o,
     input logic  wr_o,
     input logic mreq_i,
-    input logic [7:0] buttons_pressed_low, //controlled by vitis, top 4 bits are button inputs, bottom 4 are d-pad
+    // Active-low Game Boy button bitmap supplied by the USB input path:
+    // {Start, Select, B, A, Down, Up, Left, Right}.
+    input logic [7:0] buttons_pressed_low,
     output logic ddr3_r_o
  );
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena;
@@ -79,22 +81,16 @@ module Memory_Wrapper(
         begin
             if(addr_o == 16'hFF00)
             begin
-                if(IO[addr_o[6:0]][5:4] == 2'b01)
-                begin
-                    data_o = {2'b11,IO[addr_o[6:0]][5:4],buttons_pressed_low[7:4]};
-                end
-                else if(IO[addr_o[6:0]][5:4] == 2'b10)
-                begin
-                    data_o = {2'b11,IO[addr_o[6:0]][5:4],buttons_pressed_low[3:0]};
-                end
-                else if(IO[addr_o[6:0]][5:4] == 2'b00)
-                begin
-                    data_o = {2'b11,IO[addr_o[6:0]][5:4],(buttons_pressed_low[7:4] & buttons_pressed_low[3:0])};
-                end
-                else
-                begin
-                    data_o = {2'b11,IO[addr_o[6:0]][5:4],4'b1111};
-                end
+                // P15/P14 are active-low row selects. The input rows are
+                // active-low too, so AND combines them when both are selected.
+                case (IO[7'h00][5:4])
+                    2'b01: data_o = {4'b1101, buttons_pressed_low[7:4]};
+                    2'b10: data_o = {4'b1110, buttons_pressed_low[3:0]};
+                    2'b00: data_o = {4'b1100,
+                                     buttons_pressed_low[7:4] &
+                                     buttons_pressed_low[3:0]};
+                    default: data_o = 8'hFF;
+                endcase
             end
             else
             begin
@@ -122,7 +118,7 @@ module Memory_Wrapper(
     begin
     ddr3_r_o_1 <= 1'b0;
     ddr3_r_o <= 1'b0;
-    IO[8'd0][5:4] <= 2'b11;
+    IO[7'h00][5:4] <= 2'b11;
     end
     else
     begin
@@ -138,9 +134,10 @@ module Memory_Wrapper(
         end
         if(IO_ena)
         begin
-            if(addr_o == 16'hFF00 && mreq_i && wr_o )
+            if(addr_o == 16'hFF00 && mreq_i && wr_o)
                 begin
-                    IO[addr_o[6:0]][5:4] <= data_i[5:4];
+                    // Only the two row-select bits are writable in JOYP.
+                    IO[7'h00][5:4] <= data_i[5:4];
                 end
             else if(mreq_i && wr_o)
             begin

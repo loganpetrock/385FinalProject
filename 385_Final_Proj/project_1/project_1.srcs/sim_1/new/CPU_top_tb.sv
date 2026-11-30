@@ -8,8 +8,9 @@ module CPU_top_tb;
     logic rst_n_i = 1'b0;
 
     CPU_top dut (
-        .clk_i   (clk_i),
-        .rst_n_i (rst_n_i)
+        .clk_i               (clk_i),
+        .rst_n_i             (rst_n_i),
+        .buttons_pressed_low (8'hFF)
     );
 
     always #5 clk_i = ~clk_i;

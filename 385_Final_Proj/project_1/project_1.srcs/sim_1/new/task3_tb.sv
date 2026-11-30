@@ -10,6 +10,7 @@ module Memory_Wrapper_tb();
     logic        rd_o;
     logic        wr_o;
     logic        mreq_i;
+    logic [7:0]  buttons_pressed_low;
     logic        ddr3_r_o;
 
     int tests_run;
@@ -23,6 +24,7 @@ module Memory_Wrapper_tb();
         .rd_o   (rd_o),
         .wr_o   (wr_o),
         .mreq_i (mreq_i),
+        .buttons_pressed_low(buttons_pressed_low),
         .ddr3_r_o(ddr3_r_o)
     );
 
@@ -126,6 +128,7 @@ module Memory_Wrapper_tb();
         rd_o      = 1'b0;
         wr_o      = 1'b0;
         mreq_i    = 1'b1;
+        buttons_pressed_low = 8'hFF;
         rst_n_i   = 1'b0;
         tests_run = 0;
 
@@ -151,10 +154,22 @@ module Memory_Wrapper_tb();
         expect_byte(16'hFE00, 8'hE0, "OAM");
         expect_byte(16'hFE9F, 8'hE9, "OAM");
 
-        // Check both boundaries of each array/register-backed region.
-        write_byte(16'hFF00, 8'h10);
+        // JOYP returns active-low inputs in Pan Docs bit order. Use a pattern
+        // that distinguishes the action and direction rows:
+        // {Start, Select, B, A, Down, Up, Left, Right} = 0110_1001.
+        buttons_pressed_low = 8'b0110_1001;
+        expect_byte(16'hFF00, 8'hFF, "JOYP reset/no row selected");
+        write_byte(16'hFF00, 8'h10); // P15 low: action buttons
+        expect_byte(16'hFF00, 8'hD6, "JOYP action row");
+        write_byte(16'hFF00, 8'h20); // P14 low: directions
+        expect_byte(16'hFF00, 8'hE9, "JOYP direction row");
+        write_byte(16'hFF00, 8'h00); // both rows selected
+        expect_byte(16'hFF00, 8'hC0, "JOYP both rows");
+        write_byte(16'hFF00, 8'h3F); // low nibble is read-only
+        expect_byte(16'hFF00, 8'hFF, "JOYP no row selected");
+
+        // Check the other boundary of the register-backed IO region.
         write_byte(16'hFF7F, 8'h7F);
-        expect_byte(16'hFF00, 8'h10, "IO");
         expect_byte(16'hFF7F, 8'h7F, "IO");
 
         write_byte(16'hFF80, 8'hA5);
