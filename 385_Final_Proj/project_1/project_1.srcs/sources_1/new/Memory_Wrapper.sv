@@ -29,6 +29,7 @@ module Memory_Wrapper(
     input logic  rd_o,
     input logic  wr_o,
     input logic mreq_i,
+    input logic [7:0] buttons_pressed_low, //controlled by vitis, top 4 bits are button inputs, bottom 4 are d-pad
     output logic ddr3_r_o
  );
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena;
@@ -75,7 +76,31 @@ module Memory_Wrapper(
     begin
         IO_ena = 1'b1;
         if(mreq_i && rd_o)
-            data_o = IO[addr_o[6:0]];
+        begin
+            if(addr_o == 16'hFF00)
+            begin
+                if(IO[addr_o[6:0]][5:4] == 2'b01)
+                begin
+                    data_o = {2'b11,IO[addr_o[6:0]][5:4],buttons_pressed_low[7:4]};
+                end
+                else if(IO[addr_o[6:0]][5:4] == 2'b10)
+                begin
+                    data_o = {2'b11,IO[addr_o[6:0]][5:4],buttons_pressed_low[3:0]};
+                end
+                else if(IO[addr_o[6:0]][5:4] == 2'b00)
+                begin
+                    data_o = {2'b11,IO[addr_o[6:0]][5:4],(buttons_pressed_low[7:4] & buttons_pressed_low[3:0])};
+                end
+                else
+                begin
+                    data_o = {2'b11,IO[addr_o[6:0]][5:4],4'b1111};
+                end
+            end
+            else
+            begin
+                data_o = IO[addr_o[6:0]];
+            end
+        end
     end
     else if(16'hFF80 <= addr_o && 16'hFFFE >= addr_o)
     begin
@@ -97,6 +122,7 @@ module Memory_Wrapper(
     begin
     ddr3_r_o_1 <= 1'b0;
     ddr3_r_o <= 1'b0;
+    IO[8'd0][5:4] <= 2'b11;
     end
     else
     begin
@@ -112,7 +138,11 @@ module Memory_Wrapper(
         end
         if(IO_ena)
         begin
-            if(mreq_i && wr_o)
+            if(addr_o == 16'hFF00 && mreq_i && wr_o )
+                begin
+                    IO[addr_o[6:0]][5:4] <= data_i[5:4];
+                end
+            else if(mreq_i && wr_o)
             begin
                 IO[addr_o[6:0]] <= data_i;
             end
