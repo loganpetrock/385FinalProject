@@ -1,0 +1,44 @@
+`timescale 1ns / 1ps
+
+// CPU/PPU integration boundary. The CPU subsystem owns VRAM Port B and the
+// PPU subsystem reads through Port A. The two ports may use independent clocks.
+module gb_cpu_ppu_top (
+    input  logic        cpu_clk_i,
+    input  logic        ppu_clk_i,
+    input  logic        rst_n_i,
+    input  logic        ppu_start_i,
+    input  logic [7:0]  buttons_pressed_low_i,
+    output logic        pixel_we_o,
+    output logic [14:0] pixel_addr_o,
+    output logic [14:0] pixel_color_o,
+    output logic        row_done_o,
+    output logic        frame_done_o
+);
+    logic        ppu_vram_rd;
+    logic [13:0] ppu_vram_addr;
+    logic [7:0]  ppu_vram_rdata;
+
+    gb_cpu_wrapper cpu_subsystem (
+        .cpu_clk_i             (cpu_clk_i),
+        .ppu_clk_i             (ppu_clk_i),
+        .rst_n_i               (rst_n_i),
+        .buttons_pressed_low_i (buttons_pressed_low_i),
+        .ppu_vram_rd_i         (ppu_vram_rd),
+        .ppu_vram_addr_i       (ppu_vram_addr),
+        .ppu_vram_rdata_o      (ppu_vram_rdata)
+    );
+
+    gb_ppu_wrapper ppu_subsystem (
+        .clk_i         (ppu_clk_i),
+        .rst_n_i       (rst_n_i),
+        .start_i       (ppu_start_i),
+        .vram_rd_o     (ppu_vram_rd),
+        .vram_addr_o   (ppu_vram_addr),
+        .vram_rdata_i  (ppu_vram_rdata),
+        .pixel_we_o    (pixel_we_o),
+        .pixel_addr_o  (pixel_addr_o),
+        .pixel_color_o (pixel_color_o),
+        .row_done_o    (row_done_o),
+        .frame_done_o  (frame_done_o)
+    );
+endmodule

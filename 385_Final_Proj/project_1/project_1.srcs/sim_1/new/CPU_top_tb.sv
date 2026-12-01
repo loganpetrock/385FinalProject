@@ -13,6 +13,8 @@ module CPU_top_tb;
         .rst_n_i             (rst_n_i),
         .buttons_pressed_low (8'hFF),
         .ppu_clk_i           (clk_i),
+        // CPU/PPU integration: this CPU-only regression leaves Port A idle.
+        .ppu_rd_i            (1'b0),
         .ppu_addr_o          (16'h8000),
         .ppu_data_o          (ppu_data_o)
     );

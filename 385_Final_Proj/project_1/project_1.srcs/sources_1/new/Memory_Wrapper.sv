@@ -26,6 +26,8 @@ module Memory_Wrapper(
     input logic ppu_clk_i,
     input logic [15:0] addr_o,
     input logic [15:0] ppu_addr_o,
+    // CPU/PPU integration: explicit Port A read request from gb_ppu.
+    input logic ppu_rd_i,
     input  logic [7:0]  data_i, //data_o from CPU
     output logic [7:0]  data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
     output logic [7:0]  ppu_data_o, //Memory Wrapper Specific Databus, needs to be muxed in higher level to drive CPU bus
@@ -40,6 +42,7 @@ module Memory_Wrapper(
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena, PPU_ena;
  logic ddr3_r_o_1; //meant to simulate delay
  logic [7:0] oam_out, vram_out, wram_out, DDR3_out, Test_ROM_out, PPU_o;
+ logic ppu_data_valid;
  logic [7:0] HRAM [127];
  logic [7:0] IE;
  logic [7:0] IO [128];
@@ -118,13 +121,21 @@ module Memory_Wrapper(
  always_comb //NON CPU addr + enable
  begin
     PPU_ena = 1'b0;
-    ppu_data_o = 8'b0;
-    if(16'h8000 <= ppu_addr_o && 16'h9FFF >= ppu_addr_o)
+    ppu_data_o = ppu_data_valid ? PPU_o : 8'b0;
+    if(ppu_rd_i && 16'h8000 <= ppu_addr_o && 16'h9FFF >= ppu_addr_o)
     begin
         PPU_ena = 1'b1;
-        ppu_data_o = PPU_o;
-
     end
+ end
+
+ // CPU/PPU integration: align the data-valid window with the configured
+ // one-clock Port A BRAM latency.
+ always_ff @(posedge ppu_clk_i)
+ begin
+    if(~rst_n_i)
+        ppu_data_valid <= 1'b0;
+    else
+        ppu_data_valid <= PPU_ena;
  end
 
  always_ff @(posedge cpu_clk_i)

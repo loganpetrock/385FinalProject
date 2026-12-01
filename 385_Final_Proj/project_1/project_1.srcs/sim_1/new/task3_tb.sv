@@ -12,6 +12,8 @@ module Memory_Wrapper_tb();
     logic        mreq_i;
     logic [7:0]  buttons_pressed_low;
     logic [15:0] ppu_addr_o;
+    // CPU/PPU integration: drives the new explicit Port A request input.
+    logic        ppu_rd_i;
     logic [7:0]  ppu_data_o;
     logic        ddr3_r_o;
 
@@ -21,6 +23,7 @@ module Memory_Wrapper_tb();
         .rst_n_i(rst_n_i),
         .cpu_clk_i(clk_i),
         .ppu_clk_i(clk_i),
+        .ppu_rd_i(ppu_rd_i),
         .addr_o (addr_o),
         .ppu_addr_o(ppu_addr_o),
         .data_i (data_i),
@@ -66,6 +69,7 @@ module Memory_Wrapper_tb();
     );
         @(negedge clk_i);
         ppu_addr_o = address;
+        ppu_rd_i = 1'b1;
 
         @(posedge clk_i);
         #1;
@@ -79,6 +83,9 @@ module Memory_Wrapper_tb();
                 expected,
                 ppu_data_o
             );
+
+        @(negedge clk_i);
+        ppu_rd_i = 1'b0;
     endtask
 
     // The test ROM is a synchronous BRAM. Its data is visible after the
@@ -158,6 +165,7 @@ module Memory_Wrapper_tb();
         mreq_i    = 1'b1;
         buttons_pressed_low = 8'hFF;
         ppu_addr_o = 16'h0000;
+        ppu_rd_i = 1'b0;
         rst_n_i   = 1'b0;
         tests_run = 0;
 
