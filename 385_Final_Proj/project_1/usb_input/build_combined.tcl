@@ -24,6 +24,51 @@ if {$usb_bd eq ""} {
 }
 generate_target all $usb_bd
 
+# Managed IP can only belong to one Vivado source set. The Game Boy memories,
+# video clock, and HDMI transmitter are owned by their original source sets,
+# so temporarily link their generated OOC checkpoints into this combined run.
+# The links are removed again before the project is closed so project_1.xpr
+# remains portable and never depends on ignored project_1.gen files.
+set shared_ip_pairs [list \
+    OAM.xci OAM.dcp \
+    Test_ROM.xci Test_ROM.dcp \
+    VRAM.xci VRAM.dcp \
+    WRAM.xci WRAM.dcp \
+    clk_wiz_0.xci clk_wiz_0.dcp \
+    hdmi_tx_0.xci hdmi_tx_0.dcp]
+set transient_ip_dcps [list]
+foreach {xci_pattern dcp_pattern} $shared_ip_pairs {
+    set xci_file [lindex [get_files -all -quiet *$xci_pattern] 0]
+    if {$xci_file eq ""} {
+        error "Could not find shared IP source: $xci_pattern"
+    }
+    generate_target all $xci_file
+
+    set dcp_file [lindex [get_files -all -quiet *$dcp_pattern] 0]
+    if {$dcp_file eq ""} {
+        error "Could not find generated IP checkpoint: $dcp_pattern"
+    }
+    if {[get_files -quiet -of_objects [get_filesets combined_sources] $dcp_file] eq ""} {
+        add_files -norecurse -fileset combined_sources $dcp_file
+    }
+    lappend transient_ip_dcps $dcp_file
+}
+
+# OOC checkpoints intentionally omit their normal in-context constraints.
+# Restore the video clock wizard constraints for implementation and timing.
+set transient_clock_xdcs [list]
+foreach xdc_pattern [list clk_wiz_0_board.xdc clk_wiz_0.xdc] {
+    set xdc_file [lindex [get_files -all -quiet *$xdc_pattern] 0]
+    if {$xdc_file eq ""} {
+        error "Could not find generated clock constraint: $xdc_pattern"
+    }
+    if {[get_files -quiet -of_objects [get_filesets combined_constrs] $xdc_file] eq ""} {
+        add_files -norecurse -fileset combined_constrs $xdc_file
+    }
+    lappend transient_clock_xdcs $xdc_file
+}
+update_compile_order -fileset combined_sources
+
 reset_run combined_synth_1
 launch_runs combined_impl_1 -to_step write_bitstream -jobs 4
 wait_on_run combined_impl_1
@@ -31,6 +76,17 @@ wait_on_run combined_impl_1
 set combined_status [get_property STATUS [get_runs combined_impl_1]]
 if {$combined_status ne "write_bitstream Complete!"} {
     error "Combined implementation failed: $combined_status"
+}
+
+open_run combined_impl_1
+set worst_path [lindex [get_timing_paths -max_paths 1 -nworst 1] 0]
+if {$worst_path eq ""} {
+    error "Combined implementation produced no timing paths"
+}
+set combined_wns [get_property SLACK $worst_path]
+puts "Combined WNS (ns): $combined_wns"
+if {$combined_wns < 0.0} {
+    error "Combined implementation failed timing with WNS $combined_wns ns"
 }
 
 set run_dir [file join $project_dir project_1.runs combined_impl_1]
@@ -70,6 +126,23 @@ if {[catch {
 puts $updatemem_output
 puts "Embedded USB firmware: $usb_elf"
 puts "Combined HDMI + running USB bitstream: $programmed_bit"
+
+# Do not persist references to generated, Git-ignored products in the XPR.
+# close_design first because Vivado will otherwise retain files referenced by
+# the currently open implemented design even after remove_files is called.
+close_design
+foreach generated_file $transient_ip_dcps {
+    set combined_copy [get_files -quiet -of_objects [get_filesets combined_sources] $generated_file]
+    if {$combined_copy ne ""} {
+        remove_files -fileset combined_sources $combined_copy
+    }
+}
+foreach generated_file $transient_clock_xdcs {
+    set combined_copy [get_files -quiet -of_objects [get_filesets combined_constrs] $generated_file]
+    if {$combined_copy ne ""} {
+        remove_files -fileset combined_constrs $combined_copy
+    }
+}
 
 close_project
 exit

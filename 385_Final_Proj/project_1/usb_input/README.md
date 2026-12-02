@@ -30,10 +30,12 @@ Vitis and build the application using the files in `software/`. The software
 prints USB status and keycodes over UART and writes the current keyboard report
 to the GPIOs displayed on the two hexadecimal displays.
 
-## Combined HDMI + USB target
+## Combined CPU/PPU/HDMI + USB target
 
-The combined target keeps the standalone targets intact while placing both
-subsystems in one FPGA configuration:
+The combined target keeps the standalone targets intact while placing the USB
+keyboard, Game Boy CPU/PPU, framebuffer, scaler, and HDMI transmitter in one
+FPGA configuration. The raw HID GPIO report passes through
+`gb_keyboard_mapper` and drives the CPU memory wrapper's JOYP input.
 
 - source set: `combined_sources`
 - constraint set: `combined_constrs`
@@ -82,5 +84,5 @@ active-low Game Boy order `{Start, Select, B, A, Down, Up, Left, Right}`:
 
 The firmware places keycodes 0..3 on GPIO channel 1. GPIO channel 2 contains
 keycodes 4..5 and the modifier byte, which is required to distinguish right
-Shift from left Shift. Rebuild the MicroBlaze ELF before hardware testing this
-mapping; the previously bundled ELF predates the channel-2/modifier update.
+Shift from left Shift. The bundled `firmware/mb_usb.elf` includes this updated
+two-channel report format and can be embedded directly by `build_combined.tcl`.
