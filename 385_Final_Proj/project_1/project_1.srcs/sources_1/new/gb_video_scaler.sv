@@ -48,6 +48,13 @@ module gb_video_scaler (
     localparam int SCALE = 5;
     localparam int GB_WIDTH = 160;
 
+    //counters to replace division since much more efficient
+    logic [2:0] x_repeat;
+    logic [2:0] y_repeat;
+
+    logic [7:0] gb_x; //current gb framebuffer col
+    logic [14:0] row_base; //address of first pixel in current gb row
+
     logic inside_gameboy;
     logic inside_gameboy_d;
 
@@ -59,11 +66,49 @@ module gb_video_scaler (
             pixel_y_i < 720;
 
         if (inside_gameboy) begin
-            video_addr_o =
-                (pixel_y_i / SCALE) * GB_WIDTH +
-                ((pixel_x_i - SCREEN_LEFT) / SCALE);
+            //video_addr_o = (pixel_y_i / SCALE) * GB_WIDTH + ((pixel_x_i - SCREEN_LEFT) / SCALE); //super inefficient using division instead of counters...
+            video_addr_o = row_base + gb_x;
         end else begin
             video_addr_o = 15'd0;
+        end
+    end
+
+    //horizontal and vertical counters to avoid using division and extra resources to calculate integer scaling
+    always_ff @(posedge pixel_clk_i) begin
+        if (reset_i) begin
+            x_repeat <= 3'd0;
+            y_repeat <= 3'd0;
+            gb_x <= 8'd0;
+            row_base <= 15'd0;
+        end else begin
+        //update vertical scale counter @ start of each scanline
+            if (pixel_x_i == 11'd0) begin
+                if (pixel_y_i == 10'd0) begin
+                    y_repeat <= 3'd0;
+                    row_base <= 15'd0;
+                end else if (pixel_y_i < 10'd720) begin //repeat for each row
+                    if (y_repeat == SCALE - 1) begin
+                        y_repeat <= 3'd0;
+                        row_base <= row_base + 15'd160;
+                    end else begin
+                        y_repeat <= y_repeat + 3'd1;
+                    end
+                end
+            end
+
+        //reset horizontal counters before entering gbc image
+        //when pixel_x_i goes from 239 --> 240, gb_x ready @ 0
+            if (pixel_x_i == SCREEN_LEFT - 1) begin
+                x_repeat <= 3'd0;
+                gb_x <= 8'd0;
+            end else if (pixel_x_i >= SCREEN_LEFT && pixel_x_i < SCREEN_RIGHT) begin
+                if (x_repeat == SCALE-1) begin
+                    x_repeat <= 3'd0;
+                    gb_x <= gb_x+8'd1;
+                end else begin
+                    x_repeat <= x_repeat + 3'd1;
+                end
+            end
         end
     end
 
@@ -84,6 +129,7 @@ module gb_video_scaler (
         end
     end
 
+    //convert rgb555 --> rgb444
     always_comb begin
         red_o   = 4'h0;
         green_o = 4'h0;
