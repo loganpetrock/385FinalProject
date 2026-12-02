@@ -122,9 +122,9 @@ module gb_ppu (
         // MSB first
         case ({row_high[3'd7 - pixel_x], row_low[3'd7 - pixel_x]})
             2'd0: ppu_color_o = 15'h0000; // Black
-            2'd1: ppu_color_o = 15'h001F; // Red
+            2'd1: ppu_color_o = 15'h7C00; // Red
             2'd2: ppu_color_o = 15'h03E0; // Green
-            2'd3: ppu_color_o = 15'h7C00; // Blue
+            2'd3: ppu_color_o = 15'h001F; // Blue
             default: ppu_color_o = 'x;
         endcase
     end

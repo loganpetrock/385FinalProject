@@ -1,21 +1,26 @@
 `timescale 1ns / 1ps
 
-// Integration-level test for the real CPU and PPU wrappers. Hierarchical
-// force/release is used only to create controlled CPU Port B transactions;
-// the production wrapper and Memory_Wrapper remain unchanged.
+// Passive integration check for the four-bar Test ROM. The testbench drives
+// only clocks, reset, and the PPU start input. It never forces or manufactures
+// CPU address, data, read, or write transactions.
 module tb_gb_cpu_ppu_top;
     logic        cpu_clk_i = 1'b0;
     logic        ppu_clk_i = 1'b0;
     logic        rst_n_i = 1'b0;
     logic        ppu_start_i = 1'b0;
+
     logic        pixel_we_o;
     logic [14:0] pixel_addr_o;
     logic [14:0] pixel_color_o;
     logic        row_done_o;
     logic        frame_done_o;
 
-    logic [15:0] forced_addr;
-    logic [7:0]  forced_data;
+    logic [63:0]  tile_writes_seen = '0;
+    logic [359:0] map_writes_seen = '0;
+    logic         first_map_row_done = 1'b0;
+    logic         completion_seen = 1'b0;
+    logic         concurrent_access_seen = 1'b0;
+    logic [3:0]   bar_pixels_seen = '0;
 
     gb_cpu_ppu_top dut (
         .cpu_clk_i             (cpu_clk_i),
@@ -33,135 +38,257 @@ module tb_gb_cpu_ppu_top;
     always #5 cpu_clk_i = ~cpu_clk_i;
     always #7 ppu_clk_i = ~ppu_clk_i;
 
-    task automatic cpu_port_write(
-        input logic [15:0] address,
-        input logic [7:0]  value
-    );
-        @(negedge cpu_clk_i);
-        forced_addr = address;
-        forced_data = value;
-        force dut.cpu_subsystem.cpu_top.addr_o = forced_addr;
-        force dut.cpu_subsystem.cpu_top.data_o = forced_data;
-        force dut.cpu_subsystem.cpu_top.mreq_o = 1'b1;
-        force dut.cpu_subsystem.cpu_top.rd_o   = 1'b0;
-        force dut.cpu_subsystem.cpu_top.wr_o   = 1'b1;
+    // Four solid Game Boy tile patterns:
+    // tile 0 = index 1 (low plane set), red;
+    // tile 1 = index 2 (high plane set), green;
+    // tile 2 = index 3 (both planes set), blue;
+    // tile 3 = index 0 (both planes clear), black.
+    function automatic logic [7:0] expected_tile_byte(input logic [5:0] offset);
+        case (offset[5:4])
+            2'd0: expected_tile_byte = offset[0] ? 8'h00 : 8'hFF;
+            2'd1: expected_tile_byte = offset[0] ? 8'hFF : 8'h00;
+            2'd2: expected_tile_byte = 8'hFF;
+            2'd3: expected_tile_byte = 8'h00;
+            default: expected_tile_byte = 8'hXX;
+        endcase
+    endfunction
 
-        @(posedge cpu_clk_i);
+    // Observe each real CPU write at the half-cycle point, then validate its
+    // address and byte. BRAM samples this unchanged bus on the next CPU edge.
+    always @(negedge cpu_clk_i) begin : monitor_cpu_writes
+        integer map_offset;
+        integer map_row;
+        integer map_column;
+        integer map_index;
+        logic [7:0] expected_map_tile;
+
+        if (rst_n_i && dut.cpu_subsystem.cpu_top.mreq_o &&
+            dut.cpu_subsystem.cpu_top.wr_o &&
+            dut.cpu_subsystem.cpu_top.addr_o >= 16'h8000 &&
+            dut.cpu_subsystem.cpu_top.addr_o <= 16'h9FFF) begin
+            if (dut.cpu_subsystem.cpu_top.addr_o <= 16'h803F) begin
+                if (dut.cpu_subsystem.cpu_top.data_o !==
+                    expected_tile_byte(dut.cpu_subsystem.cpu_top.addr_o[5:0]))
+                    $fatal(
+                        1,
+                        "Tile write %04h: expected %02h, got %02h",
+                        dut.cpu_subsystem.cpu_top.addr_o,
+                        expected_tile_byte(dut.cpu_subsystem.cpu_top.addr_o[5:0]),
+                        dut.cpu_subsystem.cpu_top.data_o
+                    );
+
+                tile_writes_seen[
+                    dut.cpu_subsystem.cpu_top.addr_o[5:0]
+                ] = 1'b1;
+            end else if (dut.cpu_subsystem.cpu_top.addr_o >= 16'h9800) begin
+                map_offset = dut.cpu_subsystem.cpu_top.addr_o - 16'h9800;
+                map_row = map_offset / 32;
+                map_column = map_offset % 32;
+
+                if (map_row >= 18 || map_column >= 20)
+                    $fatal(
+                        1,
+                        "Unexpected off-screen map write at %04h",
+                        dut.cpu_subsystem.cpu_top.addr_o
+                    );
+
+                expected_map_tile = map_column / 5;
+                if (dut.cpu_subsystem.cpu_top.data_o !== expected_map_tile)
+                    $fatal(
+                        1,
+                        "Map write %04h: expected tile %02h, got %02h",
+                        dut.cpu_subsystem.cpu_top.addr_o,
+                        expected_map_tile,
+                        dut.cpu_subsystem.cpu_top.data_o
+                    );
+
+                map_index = map_row * 20 + map_column;
+                map_writes_seen[map_index] = 1'b1;
+
+                if (map_row == 0 && map_column == 19)
+                    first_map_row_done = 1'b1;
+            end else begin
+                $fatal(
+                    1,
+                    "Unexpected CPU write in VRAM at %04h",
+                    dut.cpu_subsystem.cpu_top.addr_o
+                );
+            end
+        end
+
+        if (rst_n_i && dut.cpu_subsystem.cpu_top.mreq_o &&
+            dut.cpu_subsystem.cpu_top.wr_o &&
+            dut.cpu_subsystem.cpu_top.addr_o == 16'hC000) begin
+            if (dut.cpu_subsystem.cpu_top.data_o !== 8'hA5)
+                $fatal(
+                    1,
+                    "Completion marker expected A5, got %02h",
+                    dut.cpu_subsystem.cpu_top.data_o
+                );
+            completion_seen = 1'b1;
+        end
+    end
+
+    // Detect real overlapping CPU Port B writes and PPU Port A reads. Both
+    // addresses come from the connected design; the testbench creates neither.
+    always @(cpu_clk_i or ppu_clk_i) begin
         #1;
+        if (rst_n_i && dut.cpu_subsystem.cpu_top.mreq_o &&
+            dut.cpu_subsystem.cpu_top.wr_o &&
+            dut.cpu_subsystem.cpu_top.addr_o >= 16'h8000 &&
+            dut.cpu_subsystem.cpu_top.addr_o <= 16'h9FFF &&
+            dut.ppu_vram_rd) begin
+            if (dut.cpu_subsystem.cpu_top.addr_o ===
+                dut.cpu_subsystem.ppu_full_addr)
+                $fatal(
+                    1,
+                    "Unexpected same-address CPU/PPU VRAM collision at %04h",
+                    dut.cpu_subsystem.cpu_top.addr_o
+                );
+            concurrent_access_seen = 1'b1;
+        end
+    end
 
-        @(negedge cpu_clk_i);
-        release dut.cpu_subsystem.cpu_top.addr_o;
-        release dut.cpu_subsystem.cpu_top.data_o;
-        release dut.cpu_subsystem.cpu_top.mreq_o;
-        release dut.cpu_subsystem.cpu_top.rd_o;
-        release dut.cpu_subsystem.cpu_top.wr_o;
-    endtask
-
-    task automatic cpu_port_check(
-        input logic [15:0] address,
-        input logic [7:0]  expected
-    );
-        @(negedge cpu_clk_i);
-        forced_addr = address;
-        force dut.cpu_subsystem.cpu_top.addr_o = forced_addr;
-        force dut.cpu_subsystem.cpu_top.mreq_o = 1'b1;
-        force dut.cpu_subsystem.cpu_top.rd_o   = 1'b1;
-        force dut.cpu_subsystem.cpu_top.wr_o   = 1'b0;
-
-        @(posedge cpu_clk_i);
-        #1;
-        assert (dut.cpu_subsystem.cpu_top.data_i === expected)
-            else $fatal(
-                1,
-                "Integrated CPU Port B read at %04h: expected %02h, got %02h",
-                address,
-                expected,
-                dut.cpu_subsystem.cpu_top.data_i
-            );
-
-        @(negedge cpu_clk_i);
-        release dut.cpu_subsystem.cpu_top.addr_o;
-        release dut.cpu_subsystem.cpu_top.mreq_o;
-        release dut.cpu_subsystem.cpu_top.rd_o;
-        release dut.cpu_subsystem.cpu_top.wr_o;
-    endtask
-
-    task automatic expect_ppu_request(
+    // Check one-clock Port A data for the PPU's first map entry and tile row.
+    task automatic check_ppu_fetch(
         input logic [13:0] expected_offset,
         input logic [15:0] expected_full_address,
         input logic [7:0]  expected_data
     );
-        while (!(dut.ppu_vram_rd && dut.ppu_vram_addr == expected_offset))
-            @(negedge ppu_clk_i);
-        assert (dut.cpu_subsystem.ppu_full_addr === expected_full_address)
-            else $fatal(
-                1,
-                "PPU offset %04h mapped to %04h instead of %04h",
-                expected_offset,
-                dut.cpu_subsystem.ppu_full_addr,
-                expected_full_address
-            );
+        begin
+            while (dut.ppu_vram_rd !== 1'b1)
+                @(negedge ppu_clk_i);
 
-        @(posedge ppu_clk_i);
-        #1;
-        assert (dut.ppu_vram_rdata === expected_data)
-            else $fatal(
-                1,
-                "Integrated PPU read at %04h: expected %02h, got %02h",
-                expected_full_address,
-                expected_data,
-                dut.ppu_vram_rdata
-            );
+            if (dut.ppu_vram_addr !== expected_offset)
+                $fatal(
+                    1,
+                    "PPU offset expected %04h, got %04h",
+                    expected_offset,
+                    dut.ppu_vram_addr
+                );
+            if (dut.cpu_subsystem.ppu_full_addr !== expected_full_address)
+                $fatal(
+                    1,
+                    "PPU address mapping expected %04h, got %04h",
+                    expected_full_address,
+                    dut.cpu_subsystem.ppu_full_addr
+                );
+
+            @(posedge ppu_clk_i);
+            #1;
+            if (dut.ppu_vram_rdata !== expected_data)
+                $fatal(
+                    1,
+                    "PPU read %04h: expected %02h, got %02h",
+                    expected_full_address,
+                    expected_data,
+                    dut.ppu_vram_rdata
+                );
+        end
     endtask
 
-    initial begin
-        // Tile map entry zero selects tile zero. Its first row is color index 1
-        // for every pixel: low plane FF, high plane 00.
-        cpu_port_write(16'h9800, 8'h00);
-        cpu_port_write(16'h8000, 8'hFF);
-        cpu_port_write(16'h8001, 8'h00);
-        cpu_port_write(16'h8002, 8'h11);
+    // Check one representative pixel at the start of each 40-pixel bar using
+    // the RGB555 order shared by the PPU, framebuffer, and video scaler.
+    always @(negedge ppu_clk_i) begin
+        if (rst_n_i && pixel_we_o) begin
+            case (pixel_addr_o)
+                15'd0: begin
+                    if (pixel_color_o !== 15'h7C00)
+                        $fatal(
+                            1,
+                            "Red bar pixel expected 7C00, got %04h",
+                            pixel_color_o
+                        );
+                    bar_pixels_seen[0] = 1'b1;
+                end
+                15'd40: begin
+                    if (pixel_color_o !== 15'h03E0)
+                        $fatal(
+                            1,
+                            "Green bar pixel expected 03E0, got %04h",
+                            pixel_color_o
+                        );
+                    bar_pixels_seen[1] = 1'b1;
+                end
+                15'd80: begin
+                    if (pixel_color_o !== 15'h001F)
+                        $fatal(
+                            1,
+                            "Blue bar pixel expected 001F, got %04h",
+                            pixel_color_o
+                        );
+                    bar_pixels_seen[2] = 1'b1;
+                end
+                15'd120: begin
+                    if (pixel_color_o !== 15'h0000)
+                        $fatal(
+                            1,
+                            "Black bar pixel expected 0000, got %04h",
+                            pixel_color_o
+                        );
+                    bar_pixels_seen[3] = 1'b1;
+                end
+                default: begin end
+            endcase
+        end
+    end
 
-        repeat (2) @(posedge cpu_clk_i);
+    initial begin
+        repeat (4) @(negedge cpu_clk_i);
         rst_n_i = 1'b1;
 
+        // Start after row zero is valid. The CPU continues filling later rows
+        // while the PPU reads row zero, exercising independent VRAM ports.
+        wait (first_map_row_done);
+        @(posedge cpu_clk_i);
+        #1;
         @(negedge ppu_clk_i);
         ppu_start_i = 1'b1;
         @(negedge ppu_clk_i);
         ppu_start_i = 1'b0;
 
-        // While the PPU fetches the map entry through Port A, the CPU writes a
-        // different address through Port B. No same-address collision occurs.
-        fork
-            expect_ppu_request(14'h1800, 16'h9800, 8'h00);
-            cpu_port_write(16'h8002, 8'h5A);
-        join
+        check_ppu_fetch(14'h1800, 16'h9800, 8'h00);
+        check_ppu_fetch(14'h0000, 16'h8000, 8'hFF);
+        check_ppu_fetch(14'h0001, 16'h8001, 8'h00);
 
-        // The next PPU fetch proves 0x0000 maps to 0x8000. At the same time,
-        // the CPU reads back its independent Port B write.
-        fork
-            expect_ppu_request(14'h0000, 16'h8000, 8'hFF);
-            cpu_port_check(16'h8002, 8'h5A);
-        join
-
-        expect_ppu_request(14'h0001, 16'h8001, 8'h00);
-
-        wait (pixel_we_o);
+        wait (completion_seen);
+        @(posedge cpu_clk_i);
         #1;
-        assert (pixel_addr_o === 15'd0 && pixel_color_o === 15'h001F)
-            else $fatal(
+
+        if (!(&tile_writes_seen))
+            $fatal(
                 1,
-                "First integrated pixel: expected addr 0 color 001F, got addr %0d color %04h",
-                pixel_addr_o,
-                pixel_color_o
+                "CPU did not write all 64 tile bytes; mask=%h",
+                tile_writes_seen
+            );
+        if (!(&map_writes_seen))
+            $fatal(1, "CPU did not write all 360 visible map cells");
+
+        wait (dut.cpu_subsystem.cpu_top.halt_o === 1'b1);
+        wait (bar_pixels_seen === 4'hF);
+        if (!concurrent_access_seen)
+            $fatal(
+                1,
+                "No overlapping CPU/PPU accesses to different VRAM addresses were observed"
             );
 
-        $display("PASS: CPU/PPU top mapping, Port A data, and concurrent Port B access");
+        $display("PASS: CPU initialized four tile patterns and 360 visible map cells");
+        $display("PASS: PPU read map/tile bytes through Port A with one-clock latency");
+        $display("PASS: CPU and PPU accessed different VRAM addresses concurrently");
+        $display("PASS: representative red, green, blue, and black bar pixels rendered");
+        $display("PASS: CPU wrote completion marker and halted");
         $finish;
     end
 
     initial begin
-        #5000;
-        $fatal(1, "CPU/PPU top integration test timed out");
+        #2000000;
+        $fatal(
+            1,
+            "Integration timeout: row0=%b marker=%b concurrent=%b mapmask=%h",
+            first_map_row_done,
+            completion_seen,
+            concurrent_access_seen,
+            map_writes_seen
+        );
     end
 endmodule

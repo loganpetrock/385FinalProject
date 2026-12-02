@@ -65,3 +65,22 @@ From PowerShell at the repository root, the complete reproducible build is:
 
 Program `gb_usb_top_with_usb.bit`, not the base `gb_usb_top.bit`. The base
 image contains only the MicroBlaze bootloop and therefore cannot read keys.
+
+## Game Boy keyboard mapping
+
+`gb_keyboard_mapper.sv` converts the two keyboard-report GPIO words into the
+active-low Game Boy order `{Start, Select, B, A, Down, Up, Left, Right}`:
+
+- W or Up Arrow: Up
+- A or Left Arrow: Left
+- D or Right Arrow: Right
+- S or Down Arrow: Down
+- C: Game Boy A
+- V: Game Boy B
+- Enter: Start
+- Right Shift: Select
+
+The firmware places keycodes 0..3 on GPIO channel 1. GPIO channel 2 contains
+keycodes 4..5 and the modifier byte, which is required to distinguish right
+Shift from left Shift. Rebuild the MicroBlaze ELF before hardware testing this
+mapping; the previously bundled ELF predates the channel-2/modifier update.

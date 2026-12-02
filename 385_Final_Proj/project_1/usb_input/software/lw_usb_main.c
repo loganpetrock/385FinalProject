@@ -100,9 +100,16 @@ int main() {
 				for (int i = 0; i < 6; i++) {
 					xil_printf("%x ", kbdbuf.keycode[i]);
 				}
-				//Outputs the first 4 keycodes using the USB GPIO channel 1
-				printHex (kbdbuf.keycode[0] + (kbdbuf.keycode[1]<<8) + (kbdbuf.keycode[2]<<16) + + (kbdbuf.keycode[3]<<24), 1);
-				//Modify to output the last 2 keycodes on channel 2.
+				// Channel 1 carries keycodes 0..3. Channel 2 carries keycodes
+				// 4..5 plus the modifier byte so FPGA logic can distinguish
+				// right Shift from left Shift.
+				printHex ((u32)kbdbuf.keycode[0] |
+						  ((u32)kbdbuf.keycode[1] << 8) |
+						  ((u32)kbdbuf.keycode[2] << 16) |
+						  ((u32)kbdbuf.keycode[3] << 24), 1);
+				printHex ((u32)kbdbuf.keycode[4] |
+						  ((u32)kbdbuf.keycode[5] << 8) |
+						  ((u32)kbdbuf.mod << 16), 2);
 				xil_printf("\n");
 			}
 

@@ -89,8 +89,7 @@ module Memory_Wrapper_tb();
     endtask
 
     // The test ROM is a synchronous BRAM. Its data is visible after the
-    // first rising edge and the wrapper releases its ready signal after the
-    // second, matching the latency used by CPU_top.
+    // first rising edge, so the wrapper releases ready on that same edge.
     task automatic expect_rom_byte(
         input logic [15:0] address,
         input logic [7:0]  expected
@@ -106,11 +105,6 @@ module Memory_Wrapper_tb();
             else $fatal(1,
                 "Test ROM read failed at 0x%04h: expected 0x%02h, received 0x%02h",
                 address, expected, data_o);
-        assert (ddr3_r_o === 1'b0)
-            else $fatal(1, "Test ROM ready asserted too early at 0x%04h", address);
-
-        @(posedge clk_i);
-        #1;
         tests_run++;
         assert (ddr3_r_o === 1'b1)
             else $fatal(1, "Test ROM ready did not assert at 0x%04h", address);
@@ -118,9 +112,7 @@ module Memory_Wrapper_tb();
         @(negedge clk_i);
         rd_o = 1'b0;
 
-        // Account for both stages of the wrapper's ready pipeline returning
-        // to idle before beginning another ROM transaction.
-        repeat (2) @(posedge clk_i);
+        @(posedge clk_i);
         #1;
         assert (ddr3_r_o === 1'b0)
             else $fatal(1, "Test ROM ready did not return low after a read");
@@ -232,16 +224,19 @@ module Memory_Wrapper_tb();
         mreq_i = 1'b1;
         expect_byte(16'hFF80, 8'hA5, "MREQ-qualified HRAM");
 
-        // An unqualified ROM read must return the wrapper default, not the
-        // external-memory placeholder value.
+        // The synchronous ROM output remains stable when MREQ is inactive,
+        // but the ready handshake must stay low so the CPU cannot accept it
+        // as a new transaction.
         @(negedge clk_i);
         addr_o = 16'h0000;
         rd_o   = 1'b1;
         mreq_i = 1'b0;
         #1;
         tests_run++;
-        assert (data_o === 8'h00)
-            else $fatal(1, "Unqualified ROM read returned %02h", data_o);
+        assert (data_o === 8'hFE)
+            else $fatal(1, "Held ROM byte changed to %02h", data_o);
+        assert (ddr3_r_o === 1'b0)
+            else $fatal(1, "Unqualified ROM read asserted ready");
         rd_o   = 1'b0;
         mreq_i = 1'b1;
 

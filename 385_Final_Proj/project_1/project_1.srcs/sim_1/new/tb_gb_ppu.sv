@@ -51,9 +51,9 @@ module tb_gb_ppu;
     function automatic logic [14:0] expected_color(input logic [1:0] index);
         case (index)
             2'd0: return 15'h0000;
-            2'd1: return 15'h001F;
+            2'd1: return 15'h7C00;
             2'd2: return 15'h03E0;
-            2'd3: return 15'h7C00;
+            2'd3: return 15'h001F;
             default: return 'x;
         endcase
     endfunction

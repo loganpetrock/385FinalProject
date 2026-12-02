@@ -40,7 +40,6 @@ module Memory_Wrapper(
     output logic ddr3_r_o
  );
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena, PPU_ena;
- logic ddr3_r_o_1; //meant to simulate delay
  logic [7:0] oam_out, vram_out, wram_out, DDR3_out, Test_ROM_out, PPU_o;
  logic ppu_data_valid;
  logic [7:0] HRAM [127];
@@ -60,10 +59,10 @@ module Memory_Wrapper(
     begin
         //Put DDR3_ena high
         DDR3_ena = 1'b1;
-        if(mreq_i && rd_o)
-        begin
-            data_o = Test_ROM_out;
-        end
+        // A synchronous BRAM holds its output after the read edge. Keep that
+        // byte on the CPU data bus through the following decode phase; the
+        // T80 still consumes DInst after RD has deasserted.
+        data_o = Test_ROM_out;
     end
     else if(16'h8000 <= addr_o && 16'h9FFF >= addr_o)
     begin
@@ -142,22 +141,16 @@ module Memory_Wrapper(
  begin
     if(~rst_n_i)
     begin
-    ddr3_r_o_1 <= 1'b0;
     ddr3_r_o <= 1'b0;
     IO[7'h00][5:4] <= 2'b11;
     end
     else
     begin
-        if(DDR3_ena && (mreq_i && (rd_o)))
-        begin
-            ddr3_r_o_1 <= 1'b1;
-            ddr3_r_o <= ddr3_r_o_1;
-        end
-        else
-        begin
-            ddr3_r_o_1 <= 1'b0;
-            ddr3_r_o <= ddr3_r_o_1;
-        end
+        // Test_ROM has READ_LATENCY_B=1. Its data and this registered ready
+        // therefore become valid together after the request's rising edge.
+        // Adding another ready stage makes the T80 leave some read phases
+        // before it can accept the opcode.
+        ddr3_r_o <= DDR3_ena && mreq_i && rd_o;
         if(IO_ena)
         begin
             if(addr_o == 16'hFF00 && mreq_i && wr_o)

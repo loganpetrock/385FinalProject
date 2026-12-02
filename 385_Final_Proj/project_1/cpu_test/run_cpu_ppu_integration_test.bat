@@ -25,7 +25,7 @@ call "%VIVADO_BIN%\xvhdl.bat" ^
   "%CPU_DIR%\GBse.vhd"
 if errorlevel 1 goto :failed
 
-call "%VIVADO_BIN%\xvlog.bat" -sv ^
+call "%VIVADO_BIN%\xvlog.bat" -sv -d FOUR_BAR_TEST_ROM ^
   "%~dp0cpu_bram_models.sv" ^
   "%SOURCE_DIR%\sm83_wrapper.sv" ^
   "%SOURCE_DIR%\Memory_Wrapper.sv" ^
@@ -43,6 +43,8 @@ if errorlevel 1 goto :failed
 
 call "%VIVADO_BIN%\xsim.bat" cpu_ppu_top_snapshot -runall
 if errorlevel 1 goto :failed
+findstr /C:"PASS: CPU wrote completion marker and halted" "xsim.log" >nul
+if errorlevel 1 goto :failed_no_pass
 
 popd
 exit /b 0
@@ -52,6 +54,11 @@ set "TEST_EXIT=%ERRORLEVEL%"
 echo CPU/PPU integration regression failed with exit code %TEST_EXIT%.
 popd
 exit /b %TEST_EXIT%
+
+:failed_no_pass
+echo CPU/PPU integration regression did not report its required PASS marker.
+popd
+exit /b 1
 
 :failed_before_pushd
 set "TEST_EXIT=%ERRORLEVEL%"
