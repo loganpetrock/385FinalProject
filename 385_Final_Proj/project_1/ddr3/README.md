@@ -234,8 +234,8 @@ eight keyboard controls.
 
 1. On hardware, confirm the same interactive red-square checkpoint loads from
    DDR, responds to all eight keys, and survives BTN0 reset/recalibration.
-2. Replace the embedded 160-byte source with the supplied raw SD-card stream
-   when larger cartridge images are needed.
+2. Import the supplied `Common.vhd` and `SDCard.vhd`, connect the verified raw
+   SD-card stream adapter, and load a larger cartridge image from the card.
 
 ## Combined USB/HDMI/DDR3 target (2026-12-03)
 
@@ -275,3 +275,44 @@ LED0, LED1, and LED3 on; LED2 and LED4 off; the interactive red-square image
 on HDMI; and all eight keyboard mappings functional. The first automated
 programming attempt found no enumerated JTAG target, so reconnect/power the
 board's programming USB connection before rerunning the programming command.
+
+## Raw SD-card ROM source foundation (2026-12-03)
+
+`gb_sdcard_rom_source.sv` adapts the course-provided XESS `SdCardCtrl` to the
+ready/valid byte stream already accepted by `gb_mig_rom_loader`. It waits for
+MIG calibration and SD initialization, pulses the loader start exactly once,
+reads consecutive 512-byte SDHC sectors beginning at sector zero, honors loader
+backpressure, and marks the exact final byte. Controller errors are latched for
+the future board top to display.
+
+Run its focused regression with:
+
+```text
+cpu_test\run_sdcard_rom_source_test.bat
+```
+
+The regression passes for two sectors (1,024 bytes), including rotating loader
+backpressure, byte ordering, sector advancement, and the final-byte marker.
+An out-of-context synthesis check using the actual supplied `Common.vhd` and
+`SDCard.vhd` also completes with zero errors and zero critical warnings. The
+adapter plus controller uses 253 LUTs and 200 registers for a 1,024-byte test
+configuration.
+
+This is deliberately a raw-sector interface, not a FAT filesystem reader. A
+ROM image must occupy complete 512-byte sectors starting at sector zero, and
+`ROM_BYTES` must be set to its padded byte count. Preparing removable media is
+kept outside the automated scripts so a wrong disk cannot be overwritten.
+
+The supplied course constraint file identifies the Urbana microSD SPI pins:
+
+- `sd_miso`: M16, LVCMOS33
+- `sd_cs`: N18, LVCMOS33
+- `sd_mosi`: P17, LVCMOS33
+- `sd_sclk`: P18, LVCMOS33
+
+The adapter is not yet instantiated by `gb_usb_ddr3_top`; the existing
+timing-clean embedded checkpoint source remains the default. The next SD step
+is to import the course VHDL dependencies (`Common.vhd` and `SDCard.vhd`) into
+their own source set, add an SD-enabled wrapper/top with the four pins above,
+and repeat simulation, synthesis, implementation, and board acceptance without
+changing the proven fallback target.

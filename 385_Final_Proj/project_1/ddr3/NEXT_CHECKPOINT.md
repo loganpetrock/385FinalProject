@@ -50,3 +50,17 @@ cycle: LEDs 0-3 returned on and LED4 remained off. The remaining order is:
 
 The ROM-image-controller simulation and synthesis checks now pass. Synthesis
 reports setup WNS `+2.116 ns` with no critical CDC findings.
+
+## Current DDR3 status (2026-12-03)
+
+The embedded 160-byte checkpoint ROM is now integrated into the complete
+USB/HDMI/DDR3 target. The combined bitstream builds with post-route WNS
+`+0.676 ns`, zero TNS, positive hold slack, and zero DRC errors. The remaining
+acceptance action is to program it after the JTAG cable enumerates and verify
+the screen, all eight keys, and BTN0 reload/recalibration.
+
+The next larger-ROM layer is also started. `gb_sdcard_rom_source.sv` converts
+the course `SdCardCtrl` four-phase byte interface into the DDR loader stream,
+and its two-sector backpressure regression passes. It remains intentionally
+separate from the proven top until the supplied `Common.vhd`/`SDCard.vhd` files
+and the four Urbana SD pins are added to a dedicated SD-enabled build target.
