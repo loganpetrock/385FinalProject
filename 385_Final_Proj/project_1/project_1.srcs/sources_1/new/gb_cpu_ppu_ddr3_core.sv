@@ -82,9 +82,9 @@ module gb_cpu_ppu_ddr3_core (
         .cartridge_ready_i     (cartridge_ready)
     );
 
-    gb_ddr3_mig_wrapper #(
-        .USE_CHECKPOINT_ROM_SOURCE(1'b1)
-    ) cartridge_memory (
+    // The DDR OOC checkpoint is synthesized with its checkpoint source on;
+    // its generated stub therefore has no overridable parameters here.
+    gb_ddr3_mig_wrapper cartridge_memory (
         .cpu_clk_i            (cpu_clk_i),
         .cpu_rst_n_i          (rst_n_i),
         .cpu_read_i           (cartridge_read),

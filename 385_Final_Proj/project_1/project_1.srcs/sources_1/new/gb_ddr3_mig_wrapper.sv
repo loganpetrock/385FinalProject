@@ -4,7 +4,7 @@
 // generated Urbana-board MIG. It is deliberately separate from the working
 // HDMI top so DDR3 can be synthesized and tested as an independent checkpoint.
 module gb_ddr3_mig_wrapper #(
-    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b0
+    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b1
 ) (
     input  logic        cpu_clk_i,
     input  logic        cpu_rst_n_i,

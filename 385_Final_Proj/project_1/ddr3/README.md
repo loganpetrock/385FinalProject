@@ -232,15 +232,46 @@ eight keyboard controls.
 
 ## Remaining integration sequence
 
-1. Put `gb_cpu_ppu_ddr3_core` into a new board top that retains the working
-   USB keyboard and HDMI shell and exposes the MIG DDR pins and differential
-   system clock.
-2. Create a combined constraint set from the proven USB/HDMI constraints plus
-   only the standalone DDR clock/reset additions; MIG continues to own its
-   generated memory-pin constraints.
-3. Synthesize, implement, and inspect timing/resource use for that combined
-   top before programming it.
-4. On hardware, confirm the same interactive red-square checkpoint loads from
+1. On hardware, confirm the same interactive red-square checkpoint loads from
    DDR, responds to all eight keys, and survives BTN0 reset/recalibration.
-5. Replace the embedded 160-byte source with the supplied raw SD-card stream
+2. Replace the embedded 160-byte source with the supplied raw SD-card stream
    when larger cartridge images are needed.
+
+## Combined USB/HDMI/DDR3 target (2026-12-03)
+
+`gb_usb_ddr3_top` now joins the hardware-proven USB keyboard and HDMI pipeline
+to `gb_cpu_ppu_ddr3_core`. It is registered as separate Vivado source,
+constraint, synthesis, and implementation sets so `gb_usb_top` remains an
+unchanged BRAM-ROM fallback.
+
+Build and program it with:
+
+```text
+cpu_test\build_combined_ddr3_bitstream.bat
+cpu_test\program_combined_ddr3.bat
+```
+
+The complete design synthesizes, places, routes, and generates a bitstream.
+After marking the independently clocked CPU and MIG UI domains asynchronous,
+post-route setup WNS is `+0.676 ns`, TNS is zero, hold slack is positive, and
+DRC reports zero errors. Resource use is 8,147 LUTs (24.99%), 7,763 registers
+(11.91%), 24 BRAM tiles (32%), and 3 DSPs (2.5%). The verified MicroBlaze USB
+firmware is embedded in:
+
+```text
+project_1.runs\combined_ddr3_impl_1\gb_usb_ddr3_top_with_usb.bit
+```
+
+LED meanings for this target are:
+
+- LED0: DDR-backed cartridge image is available to the CPU.
+- LED1: checkpoint ROM load completed.
+- LED2: ROM load error; must remain off.
+- LED3: HDMI clock generator locked.
+- LED4: reset button is currently asserted.
+
+The remaining acceptance step is board testing. Expected after reset release:
+LED0, LED1, and LED3 on; LED2 and LED4 off; the interactive red-square image
+on HDMI; and all eight keyboard mappings functional. The first automated
+programming attempt found no enumerated JTAG target, so reconnect/power the
+board's programming USB connection before rerunning the programming command.
