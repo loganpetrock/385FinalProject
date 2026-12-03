@@ -19,6 +19,18 @@
 *.tmp
 *.backup.*
 
+# MIG output products are reproducible from the checked-in XCI and PRJ. Keep
+# the small configuration file, not Vivado's generated RTL/docs/example tree.
+385_Final_Proj/project_1/project_1.srcs/sources_1/ip/mig_7series_0/*
+!385_Final_Proj/project_1/project_1.srcs/sources_1/ip/mig_7series_0/mig_7series_0.xci
+385_Final_Proj/project_1/project_1.srcs/sources_1/ip/ddr_ref_clk_wiz/*
+!385_Final_Proj/project_1/project_1.srcs/sources_1/ip/ddr_ref_clk_wiz/ddr_ref_clk_wiz.xci
+
+# DDR3 timing/utilization/CDC reports are reproducible from the checked-in
+# batch scripts. Their verified summary belongs in ddr3/README.md.
+385_Final_Proj/project_1/ddr3/reports/
+385_Final_Proj/project_1/ddr3/hardware_test/reports/
+
 # Keep the verified MicroBlaze USB demo firmware so a fresh checkout can
 # reproduce the complete HDMI + keyboard bitstream without a Vitis rebuild.
 !385_Final_Proj/project_1/usb_input/firmware/mb_usb.elf

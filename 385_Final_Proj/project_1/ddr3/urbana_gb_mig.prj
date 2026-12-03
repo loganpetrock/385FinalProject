@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Reproducible MIG 7 Series 4.2 configuration derived from the ECE 385
+     Urbana-board RTL DDR3 handout and its supplied fixed-pin XDC. -->
+<Project NoOfControllers="1">
+  <ModuleName>mig_7series_0</ModuleName>
+  <dci_inouts_inputs>1</dci_inouts_inputs>
+  <dci_inputs>1</dci_inputs>
+  <Debug_En>OFF</Debug_En>
+  <DataDepth_En>1024</DataDepth_En>
+  <LowPower_En>OFF</LowPower_En>
+  <XADC_En>Enabled</XADC_En>
+  <TargetFPGA>xc7s50-csga324/-2</TargetFPGA>
+  <Version>4.2</Version>
+  <SystemClock>Differential</SystemClock>
+  <ReferenceClock>No Buffer</ReferenceClock>
+  <SysResetPolarity>ACTIVE HIGH</SysResetPolarity>
+  <BankSelectionFlag>FALSE</BankSelectionFlag>
+  <InternalVref>1</InternalVref>
+  <dci_hr_inouts_inputs>50 Ohms</dci_hr_inouts_inputs>
+  <dci_cascade>0</dci_cascade>
+  <Controller number="0">
+    <MemoryDevice>DDR3_SDRAM/Components/MT41K64M16XX-125</MemoryDevice>
+    <TimePeriod>3000</TimePeriod>
+    <VccAuxIO>1.8V</VccAuxIO>
+    <PHYRatio>2:1</PHYRatio>
+    <InputClkFreq>102.564</InputClkFreq>
+    <DataWidth>16</DataWidth>
+    <DeepMemory>1</DeepMemory>
+    <DataMask>1</DataMask>
+    <ECC>Disabled</ECC>
+    <Ordering>Normal</Ordering>
+    <BankMachineCnt>2</BankMachineCnt>
+    <CustomPart>FALSE</CustomPart>
+    <NewPartName/>
+    <RowAddress>13</RowAddress>
+    <ColAddress>10</ColAddress>
+    <BankAddress>3</BankAddress>
+    <MemoryVoltage>1.35V</MemoryVoltage>
+    <C0_MEM_SIZE>134217728</C0_MEM_SIZE>
+    <UserMemoryAddressMap>BANK_ROW_COLUMN</UserMemoryAddressMap>
+    <PinSelection>
+      <Pin name="ddr3_addr[0]"  PADName="V3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[1]"  PADName="R4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[2]"  PADName="P6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[3]"  PADName="T3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[4]"  PADName="T6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[5]"  PADName="T1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[6]"  PADName="V5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[7]"  PADName="U7" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[8]"  PADName="R7" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[9]"  PADName="U6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[10]" PADName="U3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[11]" PADName="P5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_addr[12]" PADName="V6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ba[0]" PADName="V2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ba[1]" PADName="V4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ba[2]" PADName="R3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_cas_n" PADName="U1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ck_n[0]" PADName="T4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ck_p[0]" PADName="R5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_cke[0]" PADName="T5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dm[0]" PADName="K4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dm[1]" PADName="M3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[0]"  PADName="K2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[1]"  PADName="M4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[2]"  PADName="K3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[3]"  PADName="L5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[4]"  PADName="L6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[5]"  PADName="M6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[6]"  PADName="L4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[7]"  PADName="K6" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[8]"  PADName="N5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[9]"  PADName="M1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[10]" PADName="P1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[11]" PADName="N1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[12]" PADName="R2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[13]" PADName="N4" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[14]" PADName="P2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dq[15]" PADName="M2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dqs_n[0]" PADName="L1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dqs_n[1]" PADName="N2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dqs_p[0]" PADName="K1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_dqs_p[1]" PADName="N3" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_odt[0]" PADName="P7" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_ras_n" PADName="U2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_reset_n" PADName="M5" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="ddr3_we_n" PADName="T2" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO=""/>
+      <Pin name="sys_clk_n" PADName="B1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO="DONTCARE"/>
+      <Pin name="sys_clk_p" PADName="C1" IOSTANDARD="" SLEW="" IN_TERM="" VCCAUX_IO="DONTCARE"/>
+    </PinSelection>
+    <System_Clock>
+      <Pin Bank="35" PADName="C1/B1(CC_P/N)" name="sys_clk_p/n"/>
+    </System_Clock>
+    <System_Control>
+      <Pin Bank="Select Bank" PADName="No connect" name="sys_rst"/>
+      <Pin Bank="Select Bank" PADName="No connect" name="init_calib_complete"/>
+      <Pin Bank="Select Bank" PADName="No connect" name="tg_compare_error"/>
+    </System_Control>
+    <TimingParameters>
+      <Parameters tcke="5" tfaw="40" tras="35" trcd="13.75"
+                  trefi="7.8" trfc="110" trp="13.75" trrd="7.5"
+                  trtp="7.5" twtr="7.5"/>
+    </TimingParameters>
+    <mrBurstLength name="Burst Length">8 - Fixed</mrBurstLength>
+    <mrBurstType name="Read Burst Type and Length">Sequential</mrBurstType>
+    <mrCasLatency name="CAS Latency">5</mrCasLatency>
+    <mrMode name="Mode">Normal</mrMode>
+    <mrDllReset name="DLL Reset">No</mrDllReset>
+    <mrPdMode name="DLL control for precharge PD">Slow Exit</mrPdMode>
+    <emrDllEnable name="DLL Enable">Enable</emrDllEnable>
+    <emrOutputDriveStrength name="Output Driver Impedance Control">RZQ/7</emrOutputDriveStrength>
+    <emrMirrorSelection name="Address Mirroring">Disable</emrMirrorSelection>
+    <emrCSSelection name="Controller Chip Select Pin">Disable</emrCSSelection>
+    <emrRTT name="RTT (nominal) - On Die Termination (ODT)">RZQ/4</emrRTT>
+    <emrPosted name="Additive Latency (AL)">0</emrPosted>
+    <emrOCD name="Write Leveling Enable">Disabled</emrOCD>
+    <emrDQS name="TDQS enable">Enabled</emrDQS>
+    <emrRDQS name="Qoff">Output Buffer Enabled</emrRDQS>
+    <mr2PartialArraySelfRefresh name="Partial-Array Self Refresh">Full Array</mr2PartialArraySelfRefresh>
+    <mr2CasWriteLatency name="CAS write latency">5</mr2CasWriteLatency>
+    <mr2AutoSelfRefresh name="Auto Self Refresh">Enabled</mr2AutoSelfRefresh>
+    <mr2SelfRefreshTempRange name="High Temparature Self Refresh Rate">Normal</mr2SelfRefreshTempRange>
+    <mr2RTTWR name="RTT_WR - Dynamic On Die Termination (ODT)">Dynamic ODT off</mr2RTTWR>
+  </Controller>
+</Project>
