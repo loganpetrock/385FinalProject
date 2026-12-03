@@ -20,7 +20,9 @@
 //////////////////////////////////////////////////////////////////////////////////
 
 
-module Memory_Wrapper(
+module Memory_Wrapper #(
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+) (
     input logic rst_n_i,
     input logic cpu_clk_i,
     input logic ppu_clk_i,
@@ -37,6 +39,10 @@ module Memory_Wrapper(
     // Active-low Game Boy button bitmap supplied by the USB input path:
     // {Start, Select, B, A, Down, Up, Left, Right}.
     input logic [7:0] buttons_pressed_low,
+    input logic [7:0] cartridge_data_i,
+    input logic       cartridge_ready_i,
+    output logic      cartridge_read_o,
+    output logic [23:0] cartridge_addr_o,
     output logic ddr3_r_o
  );
  logic oam_ena, vram_ena, wram_ena, IO_ena, HRAM_ena, IE_ena, DDR3_ena, PPU_ena;
@@ -45,6 +51,14 @@ module Memory_Wrapper(
  logic [7:0] HRAM [127];
  logic [7:0] IE;
  logic [7:0] IO [128];
+ logic test_rom_ready;
+
+ assign cartridge_read_o = USE_EXTERNAL_CARTRIDGE && rst_n_i &&
+                           DDR3_ena && mreq_i && rd_o;
+ assign cartridge_addr_o = {8'h00, addr_o};
+ assign ddr3_r_o = USE_EXTERNAL_CARTRIDGE
+                   ? (cartridge_read_o && cartridge_ready_i)
+                   : test_rom_ready;
  always_comb //CPU ADDR + Enable Signals
  begin
     oam_ena = 1'b0;
@@ -62,7 +76,7 @@ module Memory_Wrapper(
         // A synchronous BRAM holds its output after the read edge. Keep that
         // byte on the CPU data bus through the following decode phase; the
         // T80 still consumes DInst after RD has deasserted.
-        data_o = Test_ROM_out;
+        data_o = USE_EXTERNAL_CARTRIDGE ? cartridge_data_i : Test_ROM_out;
     end
     else if(16'h8000 <= addr_o && 16'h9FFF >= addr_o)
     begin
@@ -141,7 +155,7 @@ module Memory_Wrapper(
  begin
     if(~rst_n_i)
     begin
-    ddr3_r_o <= 1'b0;
+    test_rom_ready <= 1'b0;
     IO[7'h00][5:4] <= 2'b11;
     end
     else
@@ -150,7 +164,7 @@ module Memory_Wrapper(
         // therefore become valid together after the request's rising edge.
         // Adding another ready stage makes the T80 leave some read phases
         // before it can accept the opcode.
-        ddr3_r_o <= DDR3_ena && mreq_i && rd_o;
+        test_rom_ready <= DDR3_ena && mreq_i && rd_o;
         if(IO_ena)
         begin
             if(addr_o == 16'hFF00 && mreq_i && wr_o)
@@ -233,7 +247,7 @@ Test_ROM Test_ROM_0 (
   .dina(8'b0/*tbd*/),    // input wire [7 : 0] dina
   .douta(/*tbd*/),  // output wire [7 : 0] douta
   .clkb(cpu_clk_i),    // input wire clkb
-  .enb(DDR3_ena && (mreq_i && (rd_o))),      // input wire enb
+  .enb(!USE_EXTERNAL_CARTRIDGE && DDR3_ena && (mreq_i && (rd_o))),      // input wire enb
   .web(1'b0),      // input wire [0 : 0] web
   .addrb(addr_o[7:0]),  // input wire [7 : 0] addrb
   .dinb(data_i),    // input wire [7 : 0] dinb

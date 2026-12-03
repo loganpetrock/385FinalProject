@@ -12,7 +12,7 @@ mkdir "%WORK_DIR%"
 if errorlevel 1 exit /b %ERRORLEVEL%
 pushd "%WORK_DIR%"
 
-call "%VIVADO_BIN%\vivado.bat" -mode batch -nolog -nojournal ^
+call "%VIVADO_BIN%\vivado.bat" -mode batch -log vivado.log -journal vivado.jou ^
   -source "%SCRIPT%"
 set "TEST_EXIT=%ERRORLEVEL%"
 

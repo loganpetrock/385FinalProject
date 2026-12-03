@@ -200,13 +200,47 @@ WNS `+2.116 ns`, TNS `0`, 411 LUTs, and 608 flip-flops. The CDC report contains
 pre-placement hold estimate is `-0.001 ns`; final hold closure must be checked
 after placement and routing of the combined top.
 
+## Checkpoint-ROM and CPU integration (2026-12-03)
+
+The next two integration steps are now implemented and verified:
+
+- `gb_checkpoint_rom_source.sv` contains the exact 160 bytes generated from
+  `Test_ROM/test_program.coe`. After MIG calibration it streams that image to
+  the existing loader without software or an SD card.
+- `gb_ddr3_mig_wrapper` selects this source when
+  `USE_CHECKPOINT_ROM_SOURCE=1`.
+- `Memory_Wrapper`, `CPU_top`, `gb_cpu_wrapper`, and `gb_cpu_ppu_top` select
+  the external cartridge handshake when `USE_EXTERNAL_CARTRIDGE=1`. Their
+  default remains the proven `Test_ROM` BRAM path.
+- `gb_cpu_ppu_ddr3_core.sv` joins the CPU/PPU and MIG wrapper and keeps the
+  CPU/PPU in reset until calibration and the full ROM load are complete.
+
+Run the focused checks with:
+
+```text
+cpu_test\run_ddr3_checkpoint_rom_test.bat
+cpu_test\run_memory_wrapper_external_cartridge_test.bat
+cpu_test\run_cpu_ppu_ddr3_core_structure_test.bat
+cpu_test\run_cpu_ppu_integration_test.bat
+cpu_test\run_mig_wrapper_synth.bat
+```
+
+The checkpoint-ROM regression verifies all 160 source bytes, ten DDR write
+bursts, ten cached read bursts, and all 160 CPU-visible bytes. The CPU/PPU
+integration regression also still passes in default BRAM mode, including all
+eight keyboard controls.
+
 ## Remaining integration sequence
 
-1. Perform the standalone board/LED test above.
-2. Connect a concrete byte source. First use the small checkpoint ROM as a
-   BRAM-backed stream to prove end-to-end loading; then add the supplied raw
-   SD-card reader when larger cartridge images are needed.
-3. Connect the DDR cartridge path to `CPU_top` behind a build-time fallback
-   that preserves `Test_ROM` for regression and A/B comparison.
-4. Expose the DDR3 pins in the combined CPU/PPU/HDMI top only after the
-   standalone memory test passes on hardware.
+1. Put `gb_cpu_ppu_ddr3_core` into a new board top that retains the working
+   USB keyboard and HDMI shell and exposes the MIG DDR pins and differential
+   system clock.
+2. Create a combined constraint set from the proven USB/HDMI constraints plus
+   only the standalone DDR clock/reset additions; MIG continues to own its
+   generated memory-pin constraints.
+3. Synthesize, implement, and inspect timing/resource use for that combined
+   top before programming it.
+4. On hardware, confirm the same interactive red-square checkpoint loads from
+   DDR, responds to all eight keys, and survives BTN0 reset/recalibration.
+5. Replace the embedded 160-byte source with the supplied raw SD-card stream
+   when larger cartridge images are needed.

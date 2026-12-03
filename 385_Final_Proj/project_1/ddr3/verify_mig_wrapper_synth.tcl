@@ -17,8 +17,13 @@ read_ip $ref_xci_file
 set_property generate_synth_checkpoint false [get_files $xci_file]
 set_property generate_synth_checkpoint false [get_files $ref_xci_file]
 generate_target synthesis [get_ips mig_7series_0 ddr_ref_clk_wiz]
+source [file join $script_dir apply_urbana_mig_workaround.tcl]
+apply_urbana_mig_workaround [file join $project_dir project_1.srcs sources_1 ip \
+                                 mig_7series_0 mig_7series_0 user_design rtl \
+                                 mig_7series_0_mig.v]
 update_compile_order -fileset sources_1
 read_verilog -sv [list \
+    [file join $source_dir gb_checkpoint_rom_source.sv] \
     [file join $source_dir gb_cartridge_rom_bridge.sv] \
     [file join $source_dir gb_async_req_rsp_bridge.sv] \
     [file join $source_dir gb_mig_rom_reader.sv] \
@@ -29,6 +34,7 @@ read_verilog -sv [list \
 
 synth_design -mode out_of_context \
     -top gb_ddr3_mig_wrapper \
+    -generic USE_CHECKPOINT_ROM_SOURCE=1 \
     -part xc7s50csga324-2
 
 report_utilization -file [file join $report_dir mig_wrapper_utilization.rpt]

@@ -3,7 +3,9 @@
 // Board-facing wrapper joining the verified cartridge read subsystem to the
 // generated Urbana-board MIG. It is deliberately separate from the working
 // HDMI top so DDR3 can be synthesized and tested as an independent checkpoint.
-module gb_ddr3_mig_wrapper (
+module gb_ddr3_mig_wrapper #(
+    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b0
+) (
     input  logic        cpu_clk_i,
     input  logic        cpu_rst_n_i,
     input  logic        cpu_read_i,
@@ -69,8 +71,49 @@ module gb_ddr3_mig_wrapper (
     logic        unused_app_zq_ack;
     logic [11:0] unused_device_temp;
     logic        unused_ddr3_cs_n;
+    logic        selected_load_start;
+    logic        selected_load_byte_valid;
+    logic        selected_load_byte_ready;
+    logic [7:0]  selected_load_byte;
+    logic        selected_load_byte_last;
+    logic        checkpoint_load_start;
+    logic        checkpoint_load_byte_valid;
+    logic        checkpoint_load_byte_ready;
+    logic [7:0]  checkpoint_load_byte;
+    logic        checkpoint_load_byte_last;
+    logic        unused_checkpoint_source_done;
 
     assign mig_sys_rst = sys_rst || !clk_ref_locked;
+
+    generate
+        if (USE_CHECKPOINT_ROM_SOURCE) begin : use_checkpoint_source
+            assign selected_load_start       = checkpoint_load_start;
+            assign selected_load_byte_valid  = checkpoint_load_byte_valid;
+            assign selected_load_byte        = checkpoint_load_byte;
+            assign selected_load_byte_last   = checkpoint_load_byte_last;
+            assign checkpoint_load_byte_ready = selected_load_byte_ready;
+            assign load_byte_ready_o          = 1'b0;
+        end else begin : use_external_source
+            assign selected_load_start       = load_start_i;
+            assign selected_load_byte_valid  = load_byte_valid_i;
+            assign selected_load_byte        = load_byte_i;
+            assign selected_load_byte_last   = load_byte_last_i;
+            assign checkpoint_load_byte_ready = 1'b0;
+            assign load_byte_ready_o          = selected_load_byte_ready;
+        end
+    endgenerate
+
+    gb_checkpoint_rom_source checkpoint_source (
+        .ui_clk_i                 (ui_clk),
+        .ui_rst_i                 (ui_clk_sync_rst),
+        .init_calib_complete_i    (init_calib_complete),
+        .load_start_o             (checkpoint_load_start),
+        .load_byte_valid_o        (checkpoint_load_byte_valid),
+        .load_byte_ready_i        (checkpoint_load_byte_ready),
+        .load_byte_o              (checkpoint_load_byte),
+        .load_byte_last_o         (checkpoint_load_byte_last),
+        .source_done_o            (unused_checkpoint_source_done)
+    );
 
     ddr_ref_clk_wiz reference_clock_generator (
         .clk_out1 (clk_ref_200),
@@ -135,11 +178,11 @@ module gb_ddr3_mig_wrapper (
         .ui_clk_i                  (ui_clk),
         .ui_clk_sync_rst_i         (ui_clk_sync_rst),
         .init_calib_complete_i     (init_calib_complete),
-        .load_start_i              (load_start_i),
-        .load_byte_valid_i         (load_byte_valid_i),
-        .load_byte_ready_o         (load_byte_ready_o),
-        .load_byte_i               (load_byte_i),
-        .load_byte_last_i          (load_byte_last_i),
+        .load_start_i              (selected_load_start),
+        .load_byte_valid_i         (selected_load_byte_valid),
+        .load_byte_ready_o         (selected_load_byte_ready),
+        .load_byte_i               (selected_load_byte),
+        .load_byte_last_i          (selected_load_byte_last),
         .load_busy_o               (load_busy_o),
         .load_done_o               (load_done_o),
         .load_error_o              (load_error_o),
