@@ -40,13 +40,12 @@ the cartridge-memory switchover.
 
 The MIG configuration, cached read path, sequential byte loader, UI ownership
 handoff, standalone hardware memory test, and focused regressions are present.
-The remaining order is:
+The standalone DDR3 board test passed on 2026-12-02, including a BTN0 reset
+cycle: LEDs 0-3 returned on and LED4 remained off. The remaining order is:
 
-1. program `hardware_test/output/gb_ddr3_memory_test_top.bit` and confirm LEDs
-   0, 1, 2, and 3 are on while LED4 stays off;
-2. use the checkpoint ROM as the first concrete loader byte source;
-3. add the raw SD-card source for larger images; and
-4. add a selectable DDR cartridge port to `CPU_top` while retaining
+1. use the checkpoint ROM as the first concrete loader byte source;
+2. add the raw SD-card source for larger images; and
+3. add a selectable DDR cartridge port to `CPU_top` while retaining
    `Test_ROM` as the regression fallback, then build the combined DDR/HDMI top.
 
 The ROM-image-controller simulation and synthesis checks now pass. Synthesis

@@ -155,7 +155,8 @@ flows unless a future Vivado version produces a valid no-CS map itself.
 
 ## Board test
 
-Program the standalone bitstream, release the J2 reset button, and read LEDs:
+Program the standalone bitstream, release BTN0 (connected to FPGA package pin
+J2), and read LEDs:
 
 - LED0: MIG calibration complete; must turn on.
 - LED1: 200 MHz reference clock locked; must turn on.
@@ -163,9 +164,11 @@ Program the standalone bitstream, release the J2 reset button, and read LEDs:
 - LED3: test passed; must turn on.
 - LED4: test or protocol error; must stay off.
 
-This physical LED result is the only remaining requirement for the standalone
-DDR3 checkpoint. A successful bitstream build proves the FPGA implementation,
-not the external DRAM electrical/calibration behavior.
+Hardware acceptance passed on the Urbana board on 2026-12-02. With BTN0
+released, LEDs 0, 1, 2, and 3 turned on and LED4 stayed off. Pressing BTN0
+cleared the clock/test indicators; after release, the reference clock relocked,
+DDR3 recalibrated, and the write/read test returned to the same passing pattern.
+This confirms both the external DRAM interface and a clean reset-cycle rerun.
 
 ## ROM-image loading foundation
 
