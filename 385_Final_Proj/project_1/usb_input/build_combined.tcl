@@ -51,6 +51,17 @@ foreach {xci_pattern dcp_pattern} $shared_ip_pairs {
     }
     generate_target all $xci_file
 
+    # generate_target recreates the IP HDL but does not recreate the OOC DCP
+    # removed by reset_target. Synthesize Test_ROM now so the combined source
+    # set receives a checkpoint containing the new COE contents.
+    if {$xci_pattern eq "Test_ROM.xci"} {
+        set test_rom_ip [get_ips -quiet Test_ROM]
+        if {$test_rom_ip eq ""} {
+            error "Could not find Test_ROM IP object after regeneration"
+        }
+        synth_ip $test_rom_ip
+    }
+
     set dcp_file [lindex [get_files -all -quiet *$dcp_pattern] 0]
     if {$dcp_file eq ""} {
         error "Could not find generated IP checkpoint: $dcp_pattern"
