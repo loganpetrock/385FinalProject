@@ -36,6 +36,15 @@ module VRAM (
     output logic [7:0] doutb
 );
     logic [7:0] mem [0:16383];
+    integer init_index;
+
+    // Block Memory Generator powers up unused locations at its configured
+    // zero fill value. Mirror that behavior so tile 0 is a black background.
+    initial begin
+        for (init_index = 0; init_index < 16384; init_index = init_index + 1)
+            mem[init_index] = 8'h00;
+    end
+
     always_ff @(posedge clka) if (ena) begin
         if (wea) mem[addra] <= dina;
         douta <= mem[addra];
@@ -77,8 +86,23 @@ module Test_ROM (
     input logic [7:0] dinb,
     output logic [7:0] doutb
 );
+`ifdef INTERACTIVE_TEST_ROM
+    logic [7:0] interactive_rom [0:255];
+    integer interactive_init_index;
+
+    initial begin
+        for (interactive_init_index = 0;
+             interactive_init_index < 256;
+             interactive_init_index = interactive_init_index + 1)
+            interactive_rom[interactive_init_index] = 8'h00;
+        $readmemh("interactive_test_rom.mem", interactive_rom, 0, 159);
+    end
+`endif
+
     function automatic logic [7:0] rom_byte(input logic [7:0] address);
-`ifdef FOUR_BAR_TEST_ROM
+`ifdef INTERACTIVE_TEST_ROM
+        rom_byte = interactive_rom[address];
+`elsif FOUR_BAR_TEST_ROM
         case (address)
             8'h00: rom_byte = 8'h21; 8'h01: rom_byte = 8'h00;
             8'h02: rom_byte = 8'h80; 8'h03: rom_byte = 8'h06;

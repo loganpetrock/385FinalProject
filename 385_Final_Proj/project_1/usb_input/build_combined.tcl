@@ -42,6 +42,13 @@ foreach {xci_pattern dcp_pattern} $shared_ip_pairs {
     if {$xci_file eq ""} {
         error "Could not find shared IP source: $xci_pattern"
     }
+
+    # A COE content change does not always make Vivado mark an existing block
+    # memory checkpoint stale. Force Test_ROM regeneration so synthesis embeds
+    # the exact interactive program checked into the source tree.
+    if {$xci_pattern eq "Test_ROM.xci"} {
+        reset_target all $xci_file
+    }
     generate_target all $xci_file
 
     set dcp_file [lindex [get_files -all -quiet *$dcp_pattern] 0]
