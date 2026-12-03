@@ -12,8 +12,13 @@ complete HDMI + live-keyboard bitstream using Vivado alone. Developers can
 still rebuild the application in Vitis and pass a replacement ELF to
 `../build_combined.tcl` with `-tclargs`.
 
+The main USB service loop deliberately does not print a UART message on every
+iteration. Per-iteration logging can fill the UART FIFO and starve the
+MAX3421E/USB state machines. Initialization, enumeration, errors, and received
+keyboard reports remain available as diagnostic output.
+
 Verified SHA-256:
 
 ```
-345C29DFBFFEB47CA0F7B37840F262AEF94417F98AC9A95BA6709789211CA37E
+D409AAE8C4D4B06FF9438925AAE40BD38F6C0E5C12B901C26A3E4B93C5756330
 ```

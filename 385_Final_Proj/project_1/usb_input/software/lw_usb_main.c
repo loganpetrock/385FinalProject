@@ -79,7 +79,9 @@ int main() {
 	xil_printf("initializing USB...\n");
 	USB_init();
 	while (1) {
-		xil_printf("."); //A tick here means one loop through the USB main handler
+		// Keep this loop fast. Printing on every iteration fills the UART FIFO
+		// and can starve the MAX3421E/USB state machines long enough to prevent
+		// reliable keyboard enumeration and polling.
 		MAX3421E_Task();
 		USB_Task();
 		if (GetUsbTaskState() == USB_STATE_RUNNING) {
@@ -139,8 +141,6 @@ int main() {
 		} else //not in USB running state
 		{
 
-			xil_printf("USB task state: ");
-			xil_printf("%x\n", GetUsbTaskState());
 			if (runningdebugflag) {	//previously running, reset USB hardware just to clear out any funky state, HS/FS etc
 				runningdebugflag = 0;
 				MAX3421E_init();
