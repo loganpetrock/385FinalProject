@@ -113,6 +113,7 @@ module gb_usb_ddr3_top (
         .pixel_color_o(ppu_pixel_color), .row_done_o(ppu_row_done),
         .frame_done_o(ppu_frame_done), .ddr_available_o(ddr_available),
         .rom_load_done_o(rom_load_done), .rom_load_error_o(rom_load_error),
+        .uart_rx_i(uart_rtl_0_rxd),
         .sys_clk_p(sys_clk_p), .sys_clk_n(sys_clk_n), .clk_100_i(Clk),
         .sys_rst(reset_rtl_0), .ddr3_dq(ddr3_dq),
         .ddr3_dqs_n(ddr3_dqs_n), .ddr3_dqs_p(ddr3_dqs_p),

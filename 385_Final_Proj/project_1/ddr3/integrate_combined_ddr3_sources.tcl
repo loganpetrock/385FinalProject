@@ -22,6 +22,7 @@ set source_files [list \
     [file join $source_root sources_1 new gb_cpu_wrapper.sv] \
     [file join $source_root sources_1 new gb_framebuffer.sv] \
     [file join $source_root sources_1 new gb_keyboard_mapper.sv] \
+    [file join $source_root sources_1 new gb_uart_rom_source.sv] \
     [file join $source_root sources_1 new gb_ppu.sv] \
     [file join $source_root sources_1 new gb_ppu_wrapper.sv] \
     [file join $source_root sources_1 new gb_video_scaler.sv] \

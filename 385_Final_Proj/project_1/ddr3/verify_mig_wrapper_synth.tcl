@@ -24,6 +24,7 @@ apply_urbana_mig_workaround [file join $project_dir project_1.srcs sources_1 ip 
 update_compile_order -fileset sources_1
 read_verilog -sv [list \
     [file join $source_dir gb_checkpoint_rom_source.sv] \
+    [file join $source_dir gb_uart_rom_source.sv] \
     [file join $source_dir gb_cartridge_rom_bridge.sv] \
     [file join $source_dir gb_async_req_rsp_bridge.sv] \
     [file join $source_dir gb_mig_rom_reader.sv] \
@@ -34,7 +35,8 @@ read_verilog -sv [list \
 
 synth_design -mode out_of_context \
     -top gb_ddr3_mig_wrapper \
-    -generic USE_CHECKPOINT_ROM_SOURCE=1 \
+    -generic USE_CHECKPOINT_ROM_SOURCE=0 \
+    -generic USE_UART_ROM_SOURCE=1 \
     -part xc7s50csga324-2
 
 report_utilization -file [file join $report_dir mig_wrapper_utilization.rpt]

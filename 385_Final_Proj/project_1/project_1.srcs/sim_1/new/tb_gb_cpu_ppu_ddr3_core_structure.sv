@@ -1,7 +1,8 @@
 `timescale 1ns / 1ps
 
 module gb_cpu_ppu_top #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
+    parameter bit USE_MBC5 = 1'b0
 ) (
     input logic cpu_clk_i, ppu_clk_i, rst_n_i, ppu_start_i,
     input logic [7:0] buttons_pressed_low_i,
@@ -23,7 +24,8 @@ module gb_cpu_ppu_top #(
 endmodule
 
 module gb_ddr3_mig_wrapper #(
-    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b0
+    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b0,
+    parameter bit USE_UART_ROM_SOURCE = 1'b0
 ) (
     input logic cpu_clk_i, cpu_rst_n_i, cpu_read_i,
     input logic [23:0] cpu_rom_addr_i,
@@ -34,6 +36,7 @@ module gb_ddr3_mig_wrapper #(
     input logic [7:0] load_byte_i,
     input logic load_byte_last_i,
     output logic load_busy_o, load_done_o, load_error_o,
+    input logic uart_rx_i,
     input logic sys_clk_p, sys_clk_n, clk_100_i, sys_rst,
     inout wire [15:0] ddr3_dq,
     inout wire [1:0] ddr3_dqs_n, ddr3_dqs_p,
@@ -83,6 +86,7 @@ module tb_gb_cpu_ppu_ddr3_core_structure;
         .row_done_o(), .frame_done_o(),
         .ddr_available_o(ddr_available),
         .rom_load_done_o(load_done), .rom_load_error_o(load_error),
+        .uart_rx_i(1'b1),
         .sys_clk_p(clk), .sys_clk_n(!clk), .clk_100_i(clk),
         .sys_rst(sys_rst), .ddr3_dq(ddr3_dq),
         .ddr3_dqs_n(ddr3_dqs_n), .ddr3_dqs_p(ddr3_dqs_p),

@@ -4,7 +4,8 @@
 // generated Urbana-board MIG. It is deliberately separate from the working
 // HDMI top so DDR3 can be synthesized and tested as an independent checkpoint.
 module gb_ddr3_mig_wrapper #(
-    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b1
+    parameter bit USE_CHECKPOINT_ROM_SOURCE = 1'b1,
+    parameter bit USE_UART_ROM_SOURCE = 1'b0
 ) (
     input  logic        cpu_clk_i,
     input  logic        cpu_rst_n_i,
@@ -25,6 +26,10 @@ module gb_ddr3_mig_wrapper #(
     output logic        load_busy_o,
     output logic        load_done_o,
     output logic        load_error_o,
+
+    // Receive-only PC upload path. The UART source is selected at synthesis
+    // time for the digital-ROM target; the MicroBlaze may observe the same pin.
+    input  logic        uart_rx_i,
 
     input  logic        sys_clk_p,
     input  logic        sys_clk_n,
@@ -82,8 +87,17 @@ module gb_ddr3_mig_wrapper #(
     logic [7:0]  checkpoint_load_byte;
     logic        checkpoint_load_byte_last;
     logic        unused_checkpoint_source_done;
+    logic        uart_load_start;
+    logic        uart_load_byte_valid;
+    logic        uart_load_byte_ready;
+    logic [7:0]  uart_load_byte;
+    logic        uart_load_byte_last;
+    logic        unused_uart_source_done;
+    logic        uart_protocol_error;
+    logic        controller_load_error;
 
     assign mig_sys_rst = sys_rst || !clk_ref_locked;
+    assign load_error_o = controller_load_error || uart_protocol_error;
 
     generate
         if (USE_CHECKPOINT_ROM_SOURCE) begin : use_checkpoint_source
@@ -92,13 +106,23 @@ module gb_ddr3_mig_wrapper #(
             assign selected_load_byte        = checkpoint_load_byte;
             assign selected_load_byte_last   = checkpoint_load_byte_last;
             assign checkpoint_load_byte_ready = selected_load_byte_ready;
+            assign uart_load_byte_ready       = 1'b0;
             assign load_byte_ready_o          = 1'b0;
+        end else if (USE_UART_ROM_SOURCE) begin : use_uart_source
+            assign selected_load_start        = uart_load_start;
+            assign selected_load_byte_valid   = uart_load_byte_valid;
+            assign selected_load_byte         = uart_load_byte;
+            assign selected_load_byte_last    = uart_load_byte_last;
+            assign uart_load_byte_ready       = selected_load_byte_ready;
+            assign checkpoint_load_byte_ready = 1'b0;
+            assign load_byte_ready_o           = 1'b0;
         end else begin : use_external_source
             assign selected_load_start       = load_start_i;
             assign selected_load_byte_valid  = load_byte_valid_i;
             assign selected_load_byte        = load_byte_i;
             assign selected_load_byte_last   = load_byte_last_i;
             assign checkpoint_load_byte_ready = 1'b0;
+            assign uart_load_byte_ready       = 1'b0;
             assign load_byte_ready_o          = selected_load_byte_ready;
         end
     endgenerate
@@ -113,6 +137,24 @@ module gb_ddr3_mig_wrapper #(
         .load_byte_o              (checkpoint_load_byte),
         .load_byte_last_o         (checkpoint_load_byte_last),
         .source_done_o            (unused_checkpoint_source_done)
+    );
+
+    gb_uart_rom_source #(
+        .CLK_HZ        (162_500_000),
+        .BAUD          (1_000_000),
+        .MAX_ROM_BYTES (8_388_608)
+    ) uart_source (
+        .clk_i                    (ui_clk),
+        .rst_i                    (ui_clk_sync_rst),
+        .init_calib_complete_i    (init_calib_complete),
+        .uart_rx_i                (uart_rx_i),
+        .load_start_o             (uart_load_start),
+        .load_byte_valid_o        (uart_load_byte_valid),
+        .load_byte_ready_i        (uart_load_byte_ready),
+        .load_byte_o              (uart_load_byte),
+        .load_byte_last_o         (uart_load_byte_last),
+        .source_done_o            (unused_uart_source_done),
+        .protocol_error_o         (uart_protocol_error)
     );
 
     ddr_ref_clk_wiz reference_clock_generator (
@@ -185,7 +227,7 @@ module gb_ddr3_mig_wrapper #(
         .load_byte_last_i          (selected_load_byte_last),
         .load_busy_o               (load_busy_o),
         .load_done_o               (load_done_o),
-        .load_error_o              (load_error_o),
+        .load_error_o              (controller_load_error),
         .app_addr_o                (app_addr),
         .app_cmd_o                 (app_cmd),
         .app_en_o                  (app_en),

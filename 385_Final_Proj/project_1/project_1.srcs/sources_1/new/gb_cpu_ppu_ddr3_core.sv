@@ -20,6 +20,8 @@ module gb_cpu_ppu_ddr3_core (
     output logic        rom_load_done_o,
     output logic        rom_load_error_o,
 
+    input  logic        uart_rx_i,
+
     input  logic        sys_clk_p,
     input  logic        sys_clk_n,
     input  logic        clk_100_i,
@@ -102,6 +104,7 @@ module gb_cpu_ppu_ddr3_core (
         .load_busy_o          (unused_load_busy),
         .load_done_o          (rom_load_done_o),
         .load_error_o         (rom_load_error_o),
+        .uart_rx_i            (uart_rx_i),
         .sys_clk_p            (sys_clk_p),
         .sys_clk_n            (sys_clk_n),
         .clk_100_i            (clk_100_i),
