@@ -200,13 +200,14 @@ WNS `+2.116 ns`, TNS `0`, 411 LUTs, and 608 flip-flops. The CDC report contains
 pre-placement hold estimate is `-0.001 ns`; final hold closure must be checked
 after placement and routing of the combined top.
 
-## Checkpoint-ROM and CPU integration (2026-12-03)
+## PC-installed ROM and CPU integration (updated 2026-12-05)
 
-The next two integration steps are now implemented and verified:
+The DDR source is generated from a flat ROM binary on the development PC:
 
-- `gb_checkpoint_rom_source.sv` contains the exact 160 bytes generated from
-  `Test_ROM/test_program.coe`. After MIG calibration it streams that image to
-  the existing loader without software or an SD card.
+- `cpu_test/install_ddr_rom.ps1` accepts a 1-to-32-KiB flat binary and updates
+  both `Test_ROM/test_program.coe` and `gb_checkpoint_rom_source.sv`.
+- After MIG calibration, `gb_checkpoint_rom_source.sv` streams the installed
+  bytes into DDR3 without an SD card or runtime host connection.
 - `gb_ddr3_mig_wrapper` selects this source when
   `USE_CHECKPOINT_ROM_SOURCE=1`.
 - `Memory_Wrapper`, `CPU_top`, `gb_cpu_wrapper`, and `gb_cpu_ppu_top` select
@@ -225,20 +226,20 @@ cpu_test\run_cpu_ppu_integration_test.bat
 cpu_test\run_mig_wrapper_synth.bat
 ```
 
-The checkpoint-ROM regression verifies all 160 source bytes, ten DDR write
-bursts, ten cached read bursts, and all 160 CPU-visible bytes. The CPU/PPU
-integration regression also still passes in default BRAM mode, including all
-eight keyboard controls.
+The variable-length regression verifies every installed byte, final-burst
+masking, DDR writes, and cached CPU reads. With the 203-byte Target Chase ROM,
+it checks 13 DDR write bursts and 13 cached read bursts. The CPU/PPU regression
+executes the same ROM through the BRAM fallback and verifies player movement,
+target collection/relocation, and final rendered pixels.
 
 ## Remaining integration sequence
 
-The combined DDR3 checkpoint passed board acceptance on 2026-12-05: the
-interactive red-square image loaded from DDR, all eight keyboard mappings
-worked, the expected LED states matched, and BTN0 reset/recalibration restored
-the running checkpoint.
-
-1. Import the supplied `Common.vhd` and `SDCard.vhd`, connect the verified raw
-   SD-card stream adapter, and load a larger cartridge image from the card.
+The original interactive DDR3 checkpoint passed board acceptance on 2026-12-05.
+The next acceptance step is the PC-installed Target Chase build: confirm the
+red player and green target appear, WASD/arrow movement works one tile per key
+press, reaching the target moves it, and BTN0 restarts the game. After that,
+the next functional work is richer game logic and only the additional Game Boy
+I/O required by the selected ROM; SD-card loading is not part of this path.
 
 ## Combined USB/HDMI/DDR3 target (2026-12-03)
 
@@ -256,8 +257,8 @@ cpu_test\program_combined_ddr3.bat
 
 The complete design synthesizes, places, routes, and generates a bitstream.
 After marking the independently clocked CPU and MIG UI domains asynchronous,
-post-route setup WNS is `+0.676 ns`, TNS is zero, hold slack is positive, and
-DRC reports zero errors. Resource use is 8,147 LUTs (24.99%), 7,763 registers
+post-route setup WNS is `+0.655 ns`, TNS is zero, hold slack is `+0.053 ns`,
+and DRC reports zero errors. Resource use is 8,151 LUTs (25.00%), 7,763 registers
 (11.91%), 24 BRAM tiles (32%), and 3 DSPs (2.5%). The verified MicroBlaze USB
 firmware is embedded in:
 
@@ -273,10 +274,9 @@ LED meanings for this target are:
 - LED3: HDMI clock generator locked.
 - LED4: reset button is currently asserted.
 
-Board acceptance passed on 2026-12-05. After reset release, LED0, LED1, and
-LED3 were on; LED2 and LED4 were off; the interactive red-square image appeared
-on HDMI; all eight keyboard mappings worked; and BTN0 reset/recalibration
-successfully restored the checkpoint.
+The earlier interactive image passed board acceptance on 2026-12-05. The new
+Target Chase bitstream was built and programmed successfully on 2026-12-05;
+its visual/gameplay acceptance is pending confirmation at the monitor.
 
 ## Raw SD-card ROM source foundation (2026-12-03)
 

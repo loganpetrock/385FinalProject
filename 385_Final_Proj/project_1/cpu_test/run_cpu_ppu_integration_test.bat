@@ -57,7 +57,7 @@ for %%F in ("xelab.log") do if %%~zF EQU 0 goto :failed_tool_launch
 
 call "%VIVADO_BIN%\xsim.bat" cpu_ppu_top_snapshot -runall
 if errorlevel 1 goto :failed
-findstr /C:"PASS: interactive ROM handled all eight keyboard controls through JOYP" "xsim.log" >nul
+findstr /C:"PASS: PPU rendered the red player and green target" "xsim.log" >nul
 if errorlevel 1 goto :failed_no_pass
 
 popd

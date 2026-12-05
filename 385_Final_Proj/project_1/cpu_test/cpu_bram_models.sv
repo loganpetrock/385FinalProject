@@ -95,7 +95,7 @@ module Test_ROM (
              interactive_init_index < 256;
              interactive_init_index = interactive_init_index + 1)
             interactive_rom[interactive_init_index] = 8'h00;
-        $readmemh("interactive_test_rom.mem", interactive_rom, 0, 159);
+        $readmemh("interactive_test_rom.mem", interactive_rom);
     end
 `endif
 

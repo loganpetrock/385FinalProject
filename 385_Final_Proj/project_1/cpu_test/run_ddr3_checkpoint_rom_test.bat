@@ -17,6 +17,8 @@ if errorlevel 1 goto :failed_before_pushd
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0coe_to_mem.ps1" -CoePath "%COE_FILE%" -MemPath "%MEM_FILE%"
 if errorlevel 1 goto :failed_before_pushd
+for /f %%N in ('powershell -NoProfile -Command "(Get-Content -LiteralPath '%MEM_FILE%').Count"') do set "ROM_BYTES=%%N"
+if not defined ROM_BYTES goto :failed_before_pushd
 
 pushd "%WORK_DIR%"
 call "%VIVADO_BIN%\xvlog.bat" -sv ^
@@ -35,9 +37,10 @@ call "%VIVADO_BIN%\xelab.bat" tb_gb_ddr3_checkpoint_rom ^
 if errorlevel 1 goto :failed
 
 call "%VIVADO_BIN%\xsim.bat" ddr3_checkpoint_rom_snapshot ^
-  -testplusarg "ROM_MEM=%MEM_FILE_FWD%" -runall
+  -testplusarg "ROM_MEM=%MEM_FILE_FWD%" ^
+  -testplusarg "ROM_BYTES=%ROM_BYTES%" -runall
 if errorlevel 1 goto :failed
-findstr /C:"PASS: loaded all 160 interactive-ROM bytes into DDR and read them through the cached CPU path" "xsim.log" >nul
+findstr /C:"PASS: loaded complete PC ROM into DDR and read it through cached CPU path" "xsim.log" >nul
 if errorlevel 1 goto :failed_no_pass
 
 popd

@@ -23,8 +23,8 @@ $bytes = @(
         Where-Object { $_ -ne '' }
 )
 
-if ($bytes.Count -ne 160) {
-    throw "Expected 160 Test_ROM bytes, found $($bytes.Count)"
+if ($bytes.Count -lt 1 -or $bytes.Count -gt 32768) {
+    throw "Expected 1 to 32768 ROM bytes, found $($bytes.Count)"
 }
 
 foreach ($byte in $bytes) {

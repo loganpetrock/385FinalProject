@@ -1,11 +1,9 @@
 `timescale 1ns / 1ps
 
-// End-to-end checkpoint-ROM loader regression. The synthesizable ROM source
-// streams the exact 160 COE bytes into a behavioral MIG model, then all bytes
-// are read back through the cached asynchronous CPU path.
+// End-to-end PC-installed ROM loader regression. ROM_BYTES and ROM_MEM are
+// supplied by the runner so the same test covers every installed flat ROM.
 module tb_gb_ddr3_checkpoint_rom;
-    localparam int ROM_BYTES = 160;
-
+    localparam int MAX_ROM_BYTES = 32768;
     logic cpu_clk = 1'b0;
     logic ui_clk = 1'b0;
     always #5 cpu_clk = ~cpu_clk;
@@ -17,20 +15,10 @@ module tb_gb_ddr3_checkpoint_rom;
     logic cpu_read = 1'b0;
     logic [23:0] cpu_addr = '0;
     logic [7:0] cpu_data;
-    logic cpu_ready;
-    logic cpu_error;
-    logic cpu_available;
-
-    logic load_start;
-    logic load_valid;
-    logic load_ready;
+    logic cpu_ready, cpu_error, cpu_available;
+    logic load_start, load_valid, load_ready, load_last, source_done;
     logic [7:0] load_data;
-    logic load_last;
-    logic source_done;
-    logic load_busy;
-    logic load_done;
-    logic load_error;
-
+    logic load_busy, load_done, load_error;
     logic [26:0] app_addr;
     logic [2:0] app_cmd;
     logic app_en;
@@ -44,66 +32,42 @@ module tb_gb_ddr3_checkpoint_rom;
     logic app_rd_valid = 1'b0;
     logic app_rd_end = 1'b0;
 
-    logic [7:0] expected [0:ROM_BYTES-1];
-    logic [7:0] memory [0:255];
-    logic [26:0] write_addr;
+    logic [7:0] expected [0:MAX_ROM_BYTES-1];
+    logic [7:0] memory [0:MAX_ROM_BYTES+15];
+    logic [26:0] write_addr, read_addr;
     logic [63:0] first_write_data;
     logic [7:0] first_write_mask;
-    logic first_write_seen;
-    logic [26:0] read_addr;
-    logic read_pending;
-    logic read_second_beat;
+    logic first_write_seen, read_pending, read_second_beat;
     integer write_commands = 0;
     integer read_commands = 0;
-    integer model_i;
-    integer i;
-    integer timeout;
+    integer model_i, i, timeout;
+    integer rom_bytes, expected_commands;
     string rom_mem_path;
 
     gb_checkpoint_rom_source source (
-        .ui_clk_i              (ui_clk),
-        .ui_rst_i              (ui_rst),
-        .init_calib_complete_i (calib),
-        .load_start_o          (load_start),
-        .load_byte_valid_o     (load_valid),
-        .load_byte_ready_i     (load_ready),
-        .load_byte_o           (load_data),
-        .load_byte_last_o      (load_last),
-        .source_done_o         (source_done)
+        .ui_clk_i(ui_clk), .ui_rst_i(ui_rst),
+        .init_calib_complete_i(calib), .load_start_o(load_start),
+        .load_byte_valid_o(load_valid), .load_byte_ready_i(load_ready),
+        .load_byte_o(load_data), .load_byte_last_o(load_last),
+        .source_done_o(source_done)
     );
 
     gb_ddr3_rom_image_controller dut (
-        .cpu_clk_i(cpu_clk),
-        .cpu_rst_n_i(cpu_rst_n),
-        .cpu_read_i(cpu_read),
-        .cpu_rom_addr_i(cpu_addr),
-        .cpu_data_o(cpu_data),
-        .cpu_ready_o(cpu_ready),
-        .cpu_error_o(cpu_error),
-        .cpu_ddr_available_o(cpu_available),
-        .ui_clk_i(ui_clk),
-        .ui_clk_sync_rst_i(ui_rst),
-        .init_calib_complete_i(calib),
-        .load_start_i(load_start),
-        .load_byte_valid_i(load_valid),
-        .load_byte_ready_o(load_ready),
-        .load_byte_i(load_data),
-        .load_byte_last_i(load_last),
-        .load_busy_o(load_busy),
-        .load_done_o(load_done),
-        .load_error_o(load_error),
-        .app_addr_o(app_addr),
-        .app_cmd_o(app_cmd),
-        .app_en_o(app_en),
-        .app_rdy_i(app_rdy),
-        .app_wdf_data_o(app_wdf_data),
-        .app_wdf_end_o(app_wdf_end),
-        .app_wdf_mask_o(app_wdf_mask),
-        .app_wdf_wren_o(app_wdf_wren),
-        .app_wdf_rdy_i(app_wdf_rdy),
-        .app_rd_data_i(app_rd_data),
-        .app_rd_data_valid_i(app_rd_valid),
-        .app_rd_data_end_i(app_rd_end)
+        .cpu_clk_i(cpu_clk), .cpu_rst_n_i(cpu_rst_n),
+        .cpu_read_i(cpu_read), .cpu_rom_addr_i(cpu_addr),
+        .cpu_data_o(cpu_data), .cpu_ready_o(cpu_ready),
+        .cpu_error_o(cpu_error), .cpu_ddr_available_o(cpu_available),
+        .ui_clk_i(ui_clk), .ui_clk_sync_rst_i(ui_rst),
+        .init_calib_complete_i(calib), .load_start_i(load_start),
+        .load_byte_valid_i(load_valid), .load_byte_ready_o(load_ready),
+        .load_byte_i(load_data), .load_byte_last_i(load_last),
+        .load_busy_o(load_busy), .load_done_o(load_done),
+        .load_error_o(load_error), .app_addr_o(app_addr),
+        .app_cmd_o(app_cmd), .app_en_o(app_en), .app_rdy_i(app_rdy),
+        .app_wdf_data_o(app_wdf_data), .app_wdf_end_o(app_wdf_end),
+        .app_wdf_mask_o(app_wdf_mask), .app_wdf_wren_o(app_wdf_wren),
+        .app_wdf_rdy_i(app_wdf_rdy), .app_rd_data_i(app_rd_data),
+        .app_rd_data_valid_i(app_rd_valid), .app_rd_data_end_i(app_rd_end)
     );
 
     task automatic check_cpu_byte(input integer index);
@@ -116,35 +80,28 @@ module tb_gb_ddr3_checkpoint_rom;
                 @(posedge cpu_clk);
                 timeout = timeout + 1;
             end
-            if (!cpu_ready)
-                $fatal(1, "CPU read %0d timed out", index);
-            if (cpu_error)
-                $fatal(1, "CPU read %0d returned an error", index);
-            if (cpu_data !== expected[index])
-                $fatal(1, "CPU read %0d expected %02h got %02h",
-                       index, expected[index], cpu_data);
+            if (!cpu_ready || cpu_error || cpu_data !== expected[index])
+                $fatal(1, "CPU read %0d expected %02h got %02h error=%b",
+                       index, expected[index], cpu_data, cpu_error);
             @(negedge cpu_clk);
             cpu_read = 1'b0;
             @(posedge cpu_clk);
         end
     endtask
 
-    // Always-ready native-UI memory model. Writes consume two 64-bit beats;
-    // reads return the same two beats on the following cycles.
     always_ff @(posedge ui_clk) begin
         app_rd_valid <= 1'b0;
-        app_rd_end   <= 1'b0;
-
+        app_rd_end <= 1'b0;
         if (ui_rst) begin
-            write_addr       <= '0;
+            write_addr <= '0;
             first_write_data <= '0;
             first_write_mask <= '0;
             first_write_seen <= 1'b0;
-            read_addr        <= '0;
-            read_pending     <= 1'b0;
+            read_addr <= '0;
+            read_pending <= 1'b0;
             read_second_beat <= 1'b0;
-            write_commands   <= 0;
-            read_commands    <= 0;
+            write_commands <= 0;
+            read_commands <= 0;
         end else begin
             if (app_en && app_rdy) begin
                 if (app_cmd == 3'b000) begin
@@ -155,11 +112,8 @@ module tb_gb_ddr3_checkpoint_rom;
                     read_pending <= 1'b1;
                     read_second_beat <= 1'b0;
                     read_commands <= read_commands + 1;
-                end else begin
-                    $fatal(1, "Unexpected MIG command %b", app_cmd);
-                end
+                end else $fatal(1, "Unexpected MIG command %b", app_cmd);
             end
-
             if (app_wdf_wren && app_wdf_rdy) begin
                 if (!app_wdf_end) begin
                     first_write_data <= app_wdf_data;
@@ -179,33 +133,29 @@ module tb_gb_ddr3_checkpoint_rom;
                     first_write_seen <= 1'b0;
                 end
             end
-
             if (read_pending) begin
-                if (!read_second_beat) begin
-                    for (model_i = 0; model_i < 8; model_i = model_i + 1)
-                        app_rd_data[model_i * 8 +: 8] <=
-                            memory[(read_addr << 1) + model_i];
-                    app_rd_valid <= 1'b1;
-                    app_rd_end <= 1'b0;
-                    read_second_beat <= 1'b1;
-                end else begin
-                    for (model_i = 0; model_i < 8; model_i = model_i + 1)
-                        app_rd_data[model_i * 8 +: 8] <=
-                            memory[(read_addr << 1) + model_i + 8];
-                    app_rd_valid <= 1'b1;
-                    app_rd_end <= 1'b1;
-                    read_pending <= 1'b0;
-                end
+                for (model_i = 0; model_i < 8; model_i = model_i + 1)
+                    app_rd_data[model_i * 8 +: 8] <= memory[
+                        (read_addr << 1) + model_i +
+                        (read_second_beat ? 8 : 0)
+                    ];
+                app_rd_valid <= 1'b1;
+                app_rd_end <= read_second_beat;
+                if (read_second_beat) read_pending <= 1'b0;
+                else read_second_beat <= 1'b1;
             end
         end
     end
 
     initial begin
-        if (!$value$plusargs("ROM_MEM=%s", rom_mem_path))
-            $fatal(1, "ROM_MEM plusarg is required");
+        if (!$value$plusargs("ROM_MEM=%s", rom_mem_path) ||
+            !$value$plusargs("ROM_BYTES=%d", rom_bytes))
+            $fatal(1, "ROM_MEM and ROM_BYTES plusargs are required");
+        if (rom_bytes < 1 || rom_bytes > MAX_ROM_BYTES)
+            $fatal(1, "Invalid ROM byte count %0d", rom_bytes);
+        expected_commands = (rom_bytes + 15) / 16;
         $readmemh(rom_mem_path, expected);
-
-        for (i = 0; i < 256; i = i + 1)
+        for (i = 0; i < MAX_ROM_BYTES + 16; i = i + 1)
             memory[i] = 8'hAA;
 
         repeat (4) @(posedge cpu_clk);
@@ -213,37 +163,33 @@ module tb_gb_ddr3_checkpoint_rom;
         repeat (3) @(posedge ui_clk);
         ui_rst = 1'b0;
         calib = 1'b1;
-
         timeout = 0;
-        while (!load_done && timeout < 2000) begin
+        while (!load_done && timeout < rom_bytes * 10 + 2000) begin
             @(posedge ui_clk);
             timeout = timeout + 1;
         end
         if (!source_done || !load_done || load_error)
-            $fatal(1, "Checkpoint ROM load did not complete successfully");
-        if (write_commands != 10)
-            $fatal(1, "Expected 10 DDR write commands, got %0d", write_commands);
-
+            $fatal(1, "PC-installed ROM load did not complete");
+        if (write_commands != expected_commands)
+            $fatal(1, "Expected %0d writes, got %0d",
+                   expected_commands, write_commands);
         repeat (5) @(posedge cpu_clk);
-        if (!cpu_available)
-            $fatal(1, "CPU path did not become available after loading");
+        if (!cpu_available) $fatal(1, "CPU path did not become available");
 
-        for (i = 0; i < ROM_BYTES; i = i + 1) begin
+        for (i = 0; i < rom_bytes; i = i + 1)
             if (memory[i] !== expected[i])
                 $fatal(1, "DDR byte %0d expected %02h got %02h",
                        i, expected[i], memory[i]);
-        end
-        for (i = ROM_BYTES; i < ROM_BYTES + 16; i = i + 1) begin
+        for (i = rom_bytes; i < expected_commands * 16; i = i + 1)
             if (memory[i] !== 8'hAA)
-                $fatal(1, "Loader overwrote byte %0d beyond the ROM image", i);
-        end
-
-        for (i = 0; i < ROM_BYTES; i = i + 1)
+                $fatal(1, "Loader overwrote masked byte %0d", i);
+        for (i = 0; i < rom_bytes; i = i + 1)
             check_cpu_byte(i);
-        if (read_commands != 10)
-            $fatal(1, "Expected 10 cached DDR reads, got %0d", read_commands);
+        if (read_commands != expected_commands)
+            $fatal(1, "Expected %0d cached reads, got %0d",
+                   expected_commands, read_commands);
 
-        $display("PASS: loaded all 160 interactive-ROM bytes into DDR and read them through the cached CPU path");
+        $display("PASS: loaded complete PC ROM into DDR and read it through cached CPU path");
         $finish;
     end
 endmodule
