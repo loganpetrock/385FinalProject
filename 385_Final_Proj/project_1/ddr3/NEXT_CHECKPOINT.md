@@ -55,9 +55,9 @@ reports setup WNS `+2.116 ns` with no critical CDC findings.
 
 The embedded 160-byte checkpoint ROM is now integrated into the complete
 USB/HDMI/DDR3 target. The combined bitstream builds with post-route WNS
-`+0.676 ns`, zero TNS, positive hold slack, and zero DRC errors. The remaining
-acceptance action is to program it after the JTAG cable enumerates and verify
-the screen, all eight keys, and BTN0 reload/recalibration.
+`+0.676 ns`, zero TNS, positive hold slack, and zero DRC errors. Board
+acceptance passed on 2026-12-05: the expected LED states and HDMI image matched,
+all eight keyboard mappings worked, and BTN0 reload/recalibration succeeded.
 
 The next larger-ROM layer is also started. `gb_sdcard_rom_source.sv` converts
 the course `SdCardCtrl` four-phase byte interface into the DDR loader stream,

@@ -232,9 +232,12 @@ eight keyboard controls.
 
 ## Remaining integration sequence
 
-1. On hardware, confirm the same interactive red-square checkpoint loads from
-   DDR, responds to all eight keys, and survives BTN0 reset/recalibration.
-2. Import the supplied `Common.vhd` and `SDCard.vhd`, connect the verified raw
+The combined DDR3 checkpoint passed board acceptance on 2026-12-05: the
+interactive red-square image loaded from DDR, all eight keyboard mappings
+worked, the expected LED states matched, and BTN0 reset/recalibration restored
+the running checkpoint.
+
+1. Import the supplied `Common.vhd` and `SDCard.vhd`, connect the verified raw
    SD-card stream adapter, and load a larger cartridge image from the card.
 
 ## Combined USB/HDMI/DDR3 target (2026-12-03)
@@ -270,11 +273,10 @@ LED meanings for this target are:
 - LED3: HDMI clock generator locked.
 - LED4: reset button is currently asserted.
 
-The remaining acceptance step is board testing. Expected after reset release:
-LED0, LED1, and LED3 on; LED2 and LED4 off; the interactive red-square image
-on HDMI; and all eight keyboard mappings functional. The first automated
-programming attempt found no enumerated JTAG target, so reconnect/power the
-board's programming USB connection before rerunning the programming command.
+Board acceptance passed on 2026-12-05. After reset release, LED0, LED1, and
+LED3 were on; LED2 and LED4 were off; the interactive red-square image appeared
+on HDMI; all eight keyboard mappings worked; and BTN0 reset/recalibration
+successfully restored the checkpoint.
 
 ## Raw SD-card ROM source foundation (2026-12-03)
 
