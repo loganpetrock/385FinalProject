@@ -56,3 +56,17 @@ Two licensed targets are checked into `roms/legal_targets`:
 2. `cgb-acid2.gbc` is the later CGB PPU correctness test. It is also a valid
    32 KiB ROM-only image, so failures will describe CPU/PPU/I/O compatibility
    rather than missing mapper hardware.
+
+## User-supplied commercial targets
+
+Locally supplied ROMs are extracted into the git-ignored
+`roms/user_supplied` directory and must never be committed. Header inspection
+confirmed valid images for Oracle of Ages (1 MiB, MBC5), Super Mario Bros.
+Deluxe (1 MiB, MBC5), and Pokemon Gold (2 MiB, MBC3 with RTC). Zelda and Mario
+share the nearer MBC5 path, so implement that before Pokemon's MBC3/RTC path.
+
+`gb_uart_rom_source.sv` and `cpu_test/send_uart_rom.ps1` define the digital-only
+PC loading protocol: `GBRM`, a 32-bit little-endian byte count, then up to 8 MiB
+of ROM data at 1,000,000 baud. Its focused regression verifies framing,
+backpressure, byte ordering, and final-byte signaling. It still needs to be
+wired into the combined DDR3 target before board upload can begin.

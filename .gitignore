@@ -9,6 +9,7 @@
 
 # Logs and temporary files
 /tmp/
+385_Final_Proj/project_1/roms/user_supplied/
 *.jou
 *.log
 *.wdb
