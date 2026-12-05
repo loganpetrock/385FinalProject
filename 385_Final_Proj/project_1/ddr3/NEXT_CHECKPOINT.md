@@ -29,9 +29,22 @@ workflow, not a live serial transfer.
 
 ## Next work: Game Boy Color ROM compatibility
 
-Use PC-installed ROM images and keep SD-card work out of this branch. First add
-cartridge-header inspection and explicit compatibility reporting. Then select a
-small legal CGB test or homebrew ROM and implement its missing dependencies in
-measured steps: correct CPU timing and interrupts, cartridge banking, CGB
-memory/register banking, LCD timing/registers, palettes, sprites, and DMA.
-Arbitrary commercial Game Boy Color ROMs are not yet expected to run.
+Use PC-installed ROM images and keep SD-card work out of this branch. Cartridge
+header inspection and explicit compatibility reporting are now available. Next,
+select a small legal CGB test or homebrew ROM and implement its missing
+dependencies in measured steps: correct CPU timing and interrupts, cartridge
+banking, CGB memory/register banking, LCD timing/registers, palettes, sprites,
+and DMA. Arbitrary commercial Game Boy Color ROMs are not yet expected to run.
+
+Inspect a candidate image before trying to install it:
+
+```powershell
+powershell -ExecutionPolicy Bypass `
+  -File cpu_test\inspect_gb_rom.ps1 `
+  -RomPath C:\path\to\candidate.gbc
+```
+
+The report identifies the CGB flag, mapper, declared ROM/RAM sizes, logo and
+header-checksum validity, current loader capacity, and unimplemented hardware
+dependencies. Use legal homebrew/test ROMs or a cartridge dump you are allowed
+to use.

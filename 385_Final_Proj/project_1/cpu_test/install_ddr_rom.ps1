@@ -19,6 +19,10 @@ if (-not $SourcePath) {
 
 $resolvedRom = (Resolve-Path -LiteralPath $RomPath).Path
 $rom = [System.IO.File]::ReadAllBytes($resolvedRom)
+if ($rom.Length -ge 0x150) {
+    Write-Output 'Cartridge header report:'
+    & (Join-Path $PSScriptRoot 'inspect_gb_rom.ps1') -RomPath $resolvedRom
+}
 if ($rom.Length -lt 1 -or $rom.Length -gt 32768) {
     throw "ROM must contain between 1 and 32768 bytes; found $($rom.Length)"
 }
