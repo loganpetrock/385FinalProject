@@ -17,6 +17,13 @@ set source_files [list \
     [file join $source_root sources_1 new Latency_Controller.sv] \
     [file join $source_root sources_1 new Memory_Wrapper.sv] \
     [file join $source_root sources_1 new gb_mbc5_mapper.sv] \
+    [file join $source_root sources_1 new gb_clock_gen.sv] \
+    [file join $source_root sources_1 new gb_boot_stub.sv] \
+    [file join $source_root sources_1 new gb_timer.sv] \
+    [file join $source_root sources_1 new gb_interrupt_ctrl.sv] \
+    [file join $source_root sources_1 new gb_dma_ctrl.sv] \
+    [file join $source_root sources_1 new gb_ppu_gbc.sv] \
+    [file join $source_root sources_1 new gb_gbc_core.sv] \
     [file join $source_root sources_1 new gb_cpu_ppu_top.sv] \
     [file join $source_root sources_1 new gb_cpu_ppu_ddr3_core.sv] \
     [file join $source_root sources_1 new gb_cpu_wrapper.sv] \

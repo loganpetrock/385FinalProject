@@ -65,14 +65,14 @@ module gb_cpu_ppu_ddr3_core (
             gameboy_rst_n_ppu_d <= 1'b1;
     end
 
-    gb_cpu_ppu_top #(
-        .USE_EXTERNAL_CARTRIDGE(1'b1),
-        .USE_MBC5(1'b1)
+    gb_gbc_core #(
+        .USE_MBC5         (1'b1),
+        .ENABLE_BOOT_STUB (1'b1),
+        .ENABLE_CLK_DIV   (1'b1),
+        .FAST_SIM_DIV     (1'b0)
     ) gameboy_core (
-        .cpu_clk_i             (cpu_clk_i),
-        .ppu_clk_i             (ppu_clk_i),
+        .clk_i                 (cpu_clk_i),
         .rst_n_i               (gameboy_rst_n),
-        .ppu_start_i           (safe_ppu_start),
         .buttons_pressed_low_i (buttons_pressed_low_i),
         .pixel_we_o            (pixel_we_o),
         .pixel_addr_o          (pixel_addr_o),

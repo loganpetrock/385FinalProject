@@ -1,10 +1,12 @@
 `timescale 1ns / 1ps
 
-module gb_cpu_ppu_top #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
-    parameter bit USE_MBC5 = 1'b0
+module gb_gbc_core #(
+    parameter bit USE_MBC5         = 1'b1,
+    parameter bit ENABLE_BOOT_STUB = 1'b1,
+    parameter bit ENABLE_CLK_DIV   = 1'b1,
+    parameter bit FAST_SIM_DIV     = 1'b0
 ) (
-    input logic cpu_clk_i, ppu_clk_i, rst_n_i, ppu_start_i,
+    input logic clk_i, rst_n_i,
     input logic [7:0] buttons_pressed_low_i,
     output logic pixel_we_o,
     output logic [14:0] pixel_addr_o, pixel_color_o,
