@@ -48,3 +48,11 @@ The report identifies the CGB flag, mapper, declared ROM/RAM sizes, logo and
 header-checksum validity, current loader capacity, and unimplemented hardware
 dependencies. Use legal homebrew/test ROMs or a cartridge dump you are allowed
 to use.
+
+Two licensed targets are checked into `roms/legal_targets`:
+
+1. `libbet.gb` is the first playable goal. It is a valid 32 KiB ROM-only game
+   with no cartridge RAM and supports both DMG and CGB hardware.
+2. `cgb-acid2.gbc` is the later CGB PPU correctness test. It is also a valid
+   32 KiB ROM-only image, so failures will describe CPU/PPU/I/O compatibility
+   rather than missing mapper hardware.
