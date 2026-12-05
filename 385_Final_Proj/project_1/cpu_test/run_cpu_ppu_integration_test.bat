@@ -38,6 +38,7 @@ call "%VIVADO_BIN%\xvlog.bat" -sv -d INTERACTIVE_TEST_ROM ^
   "%~dp0cpu_bram_models.sv" ^
   "%SOURCE_DIR%\gb_keyboard_mapper.sv" ^
   "%SOURCE_DIR%\sm83_wrapper.sv" ^
+  "%SOURCE_DIR%\gb_mbc5_mapper.sv" ^
   "%SOURCE_DIR%\Memory_Wrapper.sv" ^
   "%SOURCE_DIR%\Latency_Controller.sv" ^
   "%SOURCE_DIR%\CPU_top.sv" ^

@@ -21,7 +21,8 @@
 
 
 module CPU_top #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
+    parameter bit USE_MBC5 = 1'b0
 ) (
     input  logic        clk_i,
     input  logic        rst_n_i,
@@ -54,7 +55,8 @@ module CPU_top #(
     assign int_n_i = 1'b1;
     sm83_wrapper CPU(.*);
     Memory_Wrapper #(
-        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE)
+        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE),
+        .USE_MBC5(USE_MBC5)
     ) BRAM_Unit (
         .rst_n_i             (rst_n_i),
         .cpu_clk_i           (clk_i),

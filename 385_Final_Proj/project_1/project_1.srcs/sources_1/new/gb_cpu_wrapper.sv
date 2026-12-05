@@ -4,7 +4,8 @@
 // wrapper translates the PPU's physical VRAM offset into the Game Boy memory
 // map used by Memory_Wrapper.
 module gb_cpu_wrapper #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
+    parameter bit USE_MBC5 = 1'b0
 ) (
     input  logic        cpu_clk_i,
     input  logic        ppu_clk_i,
@@ -23,7 +24,8 @@ module gb_cpu_wrapper #(
     assign ppu_full_addr = 16'h8000 + {2'b00, ppu_vram_addr_i};
 
     CPU_top #(
-        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE)
+        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE),
+        .USE_MBC5(USE_MBC5)
     ) cpu_top (
         .clk_i               (cpu_clk_i),
         .rst_n_i             (rst_n_i),

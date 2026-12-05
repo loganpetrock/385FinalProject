@@ -16,6 +16,7 @@ set source_files [list \
     [file join $source_root sources_1 new CPU_top.sv] \
     [file join $source_root sources_1 new Latency_Controller.sv] \
     [file join $source_root sources_1 new Memory_Wrapper.sv] \
+    [file join $source_root sources_1 new gb_mbc5_mapper.sv] \
     [file join $source_root sources_1 new gb_cpu_ppu_top.sv] \
     [file join $source_root sources_1 new gb_cpu_ppu_ddr3_core.sv] \
     [file join $source_root sources_1 new gb_cpu_wrapper.sv] \

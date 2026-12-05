@@ -3,7 +3,8 @@
 // CPU/PPU integration boundary. The CPU subsystem owns VRAM Port B and the
 // PPU subsystem reads through Port A. The two ports may use independent clocks.
 module gb_cpu_ppu_top #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
+    parameter bit USE_MBC5 = 1'b0
 ) (
     input  logic        cpu_clk_i,
     input  logic        ppu_clk_i,
@@ -25,7 +26,8 @@ module gb_cpu_ppu_top #(
     logic [7:0]  ppu_vram_rdata;
 
     gb_cpu_wrapper #(
-        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE)
+        .USE_EXTERNAL_CARTRIDGE(USE_EXTERNAL_CARTRIDGE),
+        .USE_MBC5(USE_MBC5)
     ) cpu_subsystem (
         .cpu_clk_i             (cpu_clk_i),
         .ppu_clk_i             (ppu_clk_i),

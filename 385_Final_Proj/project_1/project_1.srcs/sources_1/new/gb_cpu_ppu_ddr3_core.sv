@@ -64,7 +64,8 @@ module gb_cpu_ppu_ddr3_core (
     end
 
     gb_cpu_ppu_top #(
-        .USE_EXTERNAL_CARTRIDGE(1'b1)
+        .USE_EXTERNAL_CARTRIDGE(1'b1),
+        .USE_MBC5(1'b1)
     ) gameboy_core (
         .cpu_clk_i             (cpu_clk_i),
         .ppu_clk_i             (ppu_clk_i),

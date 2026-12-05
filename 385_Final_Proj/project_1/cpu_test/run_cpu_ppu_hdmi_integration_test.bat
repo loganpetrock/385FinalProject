@@ -29,6 +29,7 @@ if errorlevel 1 goto :failed
 call "%VIVADO_BIN%\xvlog.bat" -sv -d GB_CPU_PPU_HDMI_SIM_STUBS ^
   "%~dp0cpu_bram_models.sv" ^
   "%SOURCE_DIR%\sm83_wrapper.sv" ^
+  "%SOURCE_DIR%\gb_mbc5_mapper.sv" ^
   "%SOURCE_DIR%\Memory_Wrapper.sv" ^
   "%SOURCE_DIR%\Latency_Controller.sv" ^
   "%SOURCE_DIR%\CPU_top.sv" ^

@@ -15,6 +15,7 @@ pushd "%WORK_DIR%"
 
 call "%VIVADO_BIN%\xvlog.bat" -sv ^
   "%~dp0cpu_bram_models.sv" ^
+  "%SOURCE_DIR%\gb_mbc5_mapper.sv" ^
   "%SOURCE_DIR%\Memory_Wrapper.sv" ^
   "%SIM_DIR%\CPU_VRAM_shared_tb.sv"
 if errorlevel 1 goto :failed

@@ -21,7 +21,8 @@
 
 
 module Memory_Wrapper #(
-    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0
+    parameter bit USE_EXTERNAL_CARTRIDGE = 1'b0,
+    parameter bit USE_MBC5 = 1'b0
 ) (
     input logic rst_n_i,
     input logic cpu_clk_i,
@@ -52,10 +53,19 @@ module Memory_Wrapper #(
  logic [7:0] IE;
  logic [7:0] IO [128];
  logic test_rom_ready;
+ logic mbc5_rom_read;
+ logic [23:0] mbc5_rom_addr;
+ logic unused_mbc5_ram_read, unused_mbc5_ram_write;
+ logic [16:0] unused_mbc5_ram_addr;
+ logic [7:0] unused_mbc5_ram_wdata;
+ logic unused_mbc5_ram_enabled;
+ logic [8:0] unused_mbc5_rom_bank;
+ logic [3:0] unused_mbc5_ram_bank;
 
- assign cartridge_read_o = USE_EXTERNAL_CARTRIDGE && rst_n_i &&
-                           DDR3_ena && mreq_i && rd_o;
- assign cartridge_addr_o = {8'h00, addr_o};
+ assign cartridge_read_o = USE_EXTERNAL_CARTRIDGE &&
+                           (USE_MBC5 ? mbc5_rom_read
+                                     : (rst_n_i && DDR3_ena && mreq_i && rd_o));
+ assign cartridge_addr_o = USE_MBC5 ? mbc5_rom_addr : {8'h00, addr_o};
  assign ddr3_r_o = USE_EXTERNAL_CARTRIDGE
                    ? (cartridge_read_o && cartridge_ready_i)
                    : test_rom_ready;
@@ -193,6 +203,25 @@ module Memory_Wrapper #(
         end
     end
  end
+
+ gb_mbc5_mapper mbc5_mapper (
+    .clk_i          (cpu_clk_i),
+    .rst_n_i        (rst_n_i),
+    .mreq_i         (mreq_i),
+    .rd_i           (rd_o),
+    .wr_i           (wr_o),
+    .cpu_addr_i     (addr_o),
+    .cpu_wdata_i    (data_i),
+    .rom_read_o     (mbc5_rom_read),
+    .rom_addr_o     (mbc5_rom_addr),
+    .ram_read_o     (unused_mbc5_ram_read),
+    .ram_write_o    (unused_mbc5_ram_write),
+    .ram_addr_o     (unused_mbc5_ram_addr),
+    .ram_wdata_o    (unused_mbc5_ram_wdata),
+    .ram_enabled_o  (unused_mbc5_ram_enabled),
+    .rom_bank_o     (unused_mbc5_rom_bank),
+    .ram_bank_o     (unused_mbc5_ram_bank)
+ );
 
 OAM OAM_0 (
   .clka(1'b0/*tbd*/),    // input wire clka

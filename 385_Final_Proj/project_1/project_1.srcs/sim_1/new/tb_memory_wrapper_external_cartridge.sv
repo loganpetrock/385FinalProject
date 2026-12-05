@@ -16,7 +16,8 @@ module tb_memory_wrapper_external_cartridge;
     logic cpu_rom_ready;
 
     Memory_Wrapper #(
-        .USE_EXTERNAL_CARTRIDGE(1'b1)
+        .USE_EXTERNAL_CARTRIDGE(1'b1),
+        .USE_MBC5(1'b1)
     ) dut (
         .rst_n_i             (rst_n),
         .cpu_clk_i           (clk),
@@ -77,6 +78,19 @@ module tb_memory_wrapper_external_cartridge;
         #1;
         assert (cpu_rom_ready && cpu_rdata == 8'h5c)
             else $fatal(1, "completed external response was not forwarded");
+
+        @(negedge clk);
+        cpu_addr = 16'h2000;
+        cpu_wdata = 8'h03;
+        cpu_rd = 1'b0;
+        cpu_wr = 1'b1;
+        @(negedge clk);
+        cpu_addr = 16'h4000;
+        cpu_rd = 1'b1;
+        cpu_wr = 1'b0;
+        #1;
+        assert (cartridge_read && cartridge_addr == 24'h00C000)
+            else $fatal(1, "MBC5 bank 3 address was %06h", cartridge_addr);
 
         cpu_addr = 16'h8000;
         #1;

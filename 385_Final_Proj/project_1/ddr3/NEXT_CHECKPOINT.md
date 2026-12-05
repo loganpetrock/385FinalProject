@@ -70,3 +70,9 @@ PC loading protocol: `GBRM`, a 32-bit little-endian byte count, then up to 8 MiB
 of ROM data at 1,000,000 baud. Its focused regression verifies framing,
 backpressure, byte ordering, and final-byte signaling. It still needs to be
 wired into the combined DDR3 target before board upload can begin.
+
+`gb_mbc5_mapper.sv` now implements the full 9-bit ROM-bank register, four-bit
+RAM-bank register, RAM enable control, fixed/switchable ROM windows, and
+external-RAM address qualification. It is enabled on the DDR3 CPU path and its
+standalone and Memory_Wrapper integration regressions pass. Cartridge RAM still
+needs a backing store before Zelda or Mario can save progress.
