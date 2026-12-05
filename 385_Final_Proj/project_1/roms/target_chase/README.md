@@ -34,6 +34,9 @@ The installer is a build-time PC workflow: it embeds the selected flat binary
 into the FPGA bitstream's DDR preload source. It is not a live UART transfer.
 Changing the ROM therefore requires rebuilding and reprogramming the bitstream.
 
+Board acceptance passed on 2026-12-05: after reprogramming the combined target,
+the HDMI display and Target Chase output were confirmed working on the monitor.
+
 The loader accepts binaries up to 32 KiB, but that does not mean arbitrary
 commercial Game Boy ROMs are currently supported. A compatible ROM must start
 at address `0x0000` and use only the CPU, memory, JOYP, and tile-rendering

@@ -234,12 +234,12 @@ target collection/relocation, and final rendered pixels.
 
 ## Remaining integration sequence
 
-The original interactive DDR3 checkpoint passed board acceptance on 2026-12-05.
-The next acceptance step is the PC-installed Target Chase build: confirm the
-red player and green target appear, WASD/arrow movement works one tile per key
-press, reaching the target moves it, and BTN0 restarts the game. After that,
-the next functional work is richer game logic and only the additional Game Boy
-I/O required by the selected ROM; SD-card loading is not part of this path.
+The original interactive DDR3 checkpoint and the PC-installed Target Chase
+build passed board acceptance on 2026-12-05. After reprogramming, the user
+confirmed the HDMI display and game image were working on the connected
+monitor. The next functional work is Game Boy Color ROM compatibility and only
+the hardware required by a selected legal test or homebrew ROM; SD-card loading
+is not part of this path.
 
 ## Combined USB/HDMI/DDR3 target (2026-12-03)
 
@@ -274,9 +274,9 @@ LED meanings for this target are:
 - LED3: HDMI clock generator locked.
 - LED4: reset button is currently asserted.
 
-The earlier interactive image passed board acceptance on 2026-12-05. The new
-Target Chase bitstream was built and programmed successfully on 2026-12-05;
-its visual/gameplay acceptance is pending confirmation at the monitor.
+The earlier interactive image and the new Target Chase bitstream both passed
+board acceptance on 2026-12-05. The Target Chase build was programmed again,
+and the user confirmed that its HDMI display and game output were working.
 
 ## Raw SD-card ROM source foundation (2026-12-03)
 

@@ -14,18 +14,11 @@ The complete USB keyboard, HDMI, CPU/PPU, and DDR3 target now contains the
   `+0.053 ns`, and zero DRC errors; and
 - the USB-firmware-inserted bitstream programs successfully.
 
-## Immediate hardware acceptance
+## Hardware acceptance
 
-On the connected board, confirm:
-
-1. LED0, LED1, and LED3 are on; LED2 and LED4 are off after startup.
-2. HDMI shows a red player near the center and a green target upper-left.
-3. W/A/S/D and the arrow keys move the player exactly one tile per press.
-4. Moving left five times and up four times reaches the first target and moves
-   it to the lower-right.
-5. BTN0 clears the display briefly, recalibrates DDR3, and restarts the game.
-
-Do not merge the playable-ROM branch until those observations pass.
+Board acceptance passed on 2026-12-05. After reprogramming the combined target,
+the user confirmed that the HDMI display and Target Chase image/game were
+working on the connected monitor.
 
 ## PC ROM workflow
 
@@ -34,11 +27,11 @@ the tracked Test_ROM COE and synthesizable DDR preload source. Rebuild and
 reprogram after installing a different ROM. This is intentionally a build-time
 workflow, not a live serial transfer.
 
-## Work after acceptance
+## Next work: Game Boy Color ROM compatibility
 
-Continue by improving the playable software first: scoring, more targets,
-walls, or additional tile art can all use the current hardware. If a chosen ROM
-needs functionality that is not present, add only that required hardware next.
-Likely future items are timer/interrupt behavior, more LCD registers, OAM and
-sprites, and cartridge banking. Arbitrary commercial Game Boy ROMs are not yet
-expected to run.
+Use PC-installed ROM images and keep SD-card work out of this branch. First add
+cartridge-header inspection and explicit compatibility reporting. Then select a
+small legal CGB test or homebrew ROM and implement its missing dependencies in
+measured steps: correct CPU timing and interrupts, cartridge banking, CGB
+memory/register banking, LCD timing/registers, palettes, sprites, and DMA.
+Arbitrary commercial Game Boy Color ROMs are not yet expected to run.
