@@ -11,6 +11,7 @@ module gb_gbc_core #(
     output logic pixel_we_o,
     output logic [14:0] pixel_addr_o, pixel_color_o,
     output logic row_done_o, frame_done_o,
+    output logic [7:0] audio_left_duty_o, audio_right_duty_o,
     output logic cartridge_read_o,
     output logic [23:0] cartridge_addr_o,
     input logic [7:0] cartridge_data_i,
@@ -21,6 +22,8 @@ module gb_gbc_core #(
     assign pixel_color_o = 15'h0000;
     assign row_done_o = 1'b0;
     assign frame_done_o = 1'b0;
+    assign audio_left_duty_o = 8'd128;
+    assign audio_right_duty_o = 8'd128;
     assign cartridge_read_o = rst_n_i;
     assign cartridge_addr_o = 24'h000042;
 endmodule

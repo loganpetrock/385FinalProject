@@ -4,6 +4,8 @@
 // Loads a raw .gb/.gbc binary via +ROM=<path>, runs for +FRAMES=<n> frames
 // (default 5), and dumps the rendered 160x144 RGB framebuffer to +OUT=<path>.
 // +VRAM_OUT=<path> optionally dumps both VRAM banks from the same capture.
+// +EXPECT_AUDIO requires the ROM to produce changing audio duty.
+// +EXPECT_NOISE also requires a routed channel 4 waveform.
 module tb_gb_gbc_rom;
     logic clk = 1'b0;
     always #5 clk = ~clk; // 100 MHz
@@ -14,6 +16,11 @@ module tb_gb_gbc_rom;
     logic [14:0] pixel_addr;
     logic [14:0] pixel_color;
     logic        row_done, frame_done;
+    logic [7:0]  audio_left, audio_right;
+    logic [15:0] prev_audio;
+    int audio_transitions;
+    logic signed [4:0] prev_noise;
+    int noise_transitions;
 
     logic        cart_read;
     logic [23:0] cart_addr;
@@ -42,11 +49,30 @@ module tb_gb_gbc_rom;
         .pixel_color_o         (pixel_color),
         .row_done_o            (row_done),
         .frame_done_o          (frame_done),
+        .audio_left_duty_o     (audio_left),
+        .audio_right_duty_o    (audio_right),
         .cartridge_read_o      (cart_read),
         .cartridge_addr_o      (cart_addr),
         .cartridge_data_i      (cart_data),
         .cartridge_ready_i     (cart_ready)
     );
+
+    always_ff @(posedge clk) begin
+        if (!rst_n) begin
+            prev_audio <= {8'd128, 8'd128};
+            audio_transitions <= 0;
+            prev_noise <= 0;
+            noise_transitions <= 0;
+        end else begin
+            prev_audio <= {audio_left, audio_right};
+            if (prev_audio != {audio_left, audio_right})
+                audio_transitions <= audio_transitions + 1;
+            prev_noise <= dut.apu.noise_sample;
+            if (prev_noise != dut.apu.noise_sample && dut.apu.noise_active &&
+                (dut.apu.route[7] || dut.apu.route[3]))
+                noise_transitions <= noise_transitions + 1;
+        end
+    end
 
     // Behavioral cartridge ROM responder with optional multi-cycle DDR3 miss latency (+DDR_LAT=N)
     int ddr_lat;
@@ -241,6 +267,12 @@ module tb_gb_gbc_rom;
 
         if (!saw_entry_0100) $fatal(1, "FAIL: CPU never reached 0x0100!");
         if (frame_count < target_frames) $fatal(1, "FAIL: Timed out waiting for %0d frames!", target_frames);
+        $display("Stereo audio duty transitions: %0d", audio_transitions);
+        $display("Routed noise sample transitions: %0d", noise_transitions);
+        if ($test$plusargs("EXPECT_AUDIO") && audio_transitions < 10)
+            $fatal(1, "FAIL: Expected changing stereo audio duty");
+        if ($test$plusargs("EXPECT_NOISE") && noise_transitions < 10)
+            $fatal(1, "FAIL: Expected a changing noise waveform routed to audio");
         $display("PASS: GBC ROM simulation completed %0d frames", frame_count);
         $finish;
     end

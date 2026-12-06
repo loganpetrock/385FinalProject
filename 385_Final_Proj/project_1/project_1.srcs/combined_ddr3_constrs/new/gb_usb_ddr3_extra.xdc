@@ -3,6 +3,13 @@
 set_property -dict {PACKAGE_PIN C1 IOSTANDARD LVDS_25} [get_ports sys_clk_p]
 set_property -dict {PACKAGE_PIN B1 IOSTANDARD LVDS_25} [get_ports sys_clk_n]
 
+# Urbana SW0/SW1 and stereo jack (SPKL/SPKR).
+set_property -dict {PACKAGE_PIN G1 IOSTANDARD LVCMOS25} [get_ports {audio_test_sw[0]}]
+set_property -dict {PACKAGE_PIN F2 IOSTANDARD LVCMOS25} [get_ports {audio_test_sw[1]}]
+set_property -dict {PACKAGE_PIN B13 IOSTANDARD LVCMOS33 DRIVE 4 SLEW SLOW} [get_ports audio_left_pwm]
+set_property -dict {PACKAGE_PIN B14 IOSTANDARD LVCMOS33 DRIVE 4 SLEW SLOW} [get_ports audio_right_pwm]
+set_false_path -from [get_ports {audio_test_sw[*]}]
+
 set_property -dict {PACKAGE_PIN C13 IOSTANDARD LVCMOS33} [get_ports {LED[0]}]
 set_property -dict {PACKAGE_PIN C14 IOSTANDARD LVCMOS33} [get_ports {LED[1]}]
 set_property -dict {PACKAGE_PIN D14 IOSTANDARD LVCMOS33} [get_ports {LED[2]}]

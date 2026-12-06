@@ -29,6 +29,10 @@ call "%VIVADO_BIN%\xvlog.bat" -sv ^
   "%SRC_DIR%\gb_timer.sv" ^
   "%SRC_DIR%\gb_interrupt_ctrl.sv" ^
   "%SRC_DIR%\gb_dma_ctrl.sv" ^
+  "%SRC_DIR%\gb_apu_noise_channel.sv" ^
+  "%SRC_DIR%\gb_apu_wave_channel.sv" ^
+  "%SRC_DIR%\gb_apu_pulse.sv" ^
+  "%SRC_DIR%\gb_mbc3_mapper.sv" ^
   "%SRC_DIR%\gb_mbc5_mapper.sv" ^
   "%SRC_DIR%\gb_ppu_gbc.sv" ^
   "%SRC_DIR%\gb_gbc_core.sv" ^

@@ -13,9 +13,11 @@ module gb_timer (
     input  logic [1:0] reg_addr_i, // 00=DIV, 01=TIMA, 10=TMA, 11=TAC
     input  logic [7:0] reg_wdata_i,
     output logic [7:0] reg_rdata_o,
-    output logic       timer_irq_o
+    output logic       timer_irq_o,
+    output logic [15:0] div_o
 );
     logic [15:0] div_counter;
+    assign div_o = div_counter;
     logic [7:0]  tima;
     logic [7:0]  tma;
     logic [2:0]  tac;

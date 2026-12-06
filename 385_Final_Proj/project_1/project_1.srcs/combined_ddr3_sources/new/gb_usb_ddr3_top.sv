@@ -8,6 +8,9 @@ module gb_usb_ddr3_top (
     input  logic       reset_rtl_0,
     input  logic       sys_clk_p,
     input  logic       sys_clk_n,
+    input  logic [1:0] audio_test_sw,
+    output logic       audio_left_pwm,
+    output logic       audio_right_pwm,
 
     inout  wire [15:0] ddr3_dq,
     inout  wire [1:0]  ddr3_dqs_n,
@@ -55,6 +58,7 @@ module gb_usb_ddr3_top (
     logic scaled_hsync, scaled_vsync, scaled_active_video;
     logic [3:0] red, green, blue;
     logic ddr_available, rom_load_done, rom_load_error;
+    logic [7:0] audio_left_duty, audio_right_duty;
 
     assign video_reset = reset_rtl_0 || !clocks_locked;
     assign system_rst_n = system_reset_sync[1];
@@ -63,6 +67,13 @@ module gb_usb_ddr3_top (
     assign LED[2] = rom_load_error;
     assign LED[3] = clocks_locked;
     assign LED[4] = reset_rtl_0;
+
+    gb_audio_test_tone audio_test (
+        .clk_i(Clk), .rst_n_i(system_rst_n),
+        .left_enable_i(audio_test_sw[0]), .right_enable_i(audio_test_sw[1]),
+        .left_game_duty_i(audio_left_duty), .right_game_duty_i(audio_right_duty),
+        .left_pwm_o(audio_left_pwm), .right_pwm_o(audio_right_pwm)
+    );
 
     always_ff @(posedge Clk) begin
         if (reset_rtl_0 || !clocks_locked)
@@ -112,6 +123,7 @@ module gb_usb_ddr3_top (
         .pixel_we_o(ppu_pixel_we), .pixel_addr_o(ppu_pixel_addr),
         .pixel_color_o(ppu_pixel_color), .row_done_o(ppu_row_done),
         .frame_done_o(ppu_frame_done), .ddr_available_o(ddr_available),
+        .audio_left_duty_o(audio_left_duty), .audio_right_duty_o(audio_right_duty),
         .rom_load_done_o(rom_load_done), .rom_load_error_o(rom_load_error),
         .uart_rx_i(uart_rtl_0_rxd),
         .sys_clk_p(sys_clk_p), .sys_clk_n(sys_clk_n), .clk_100_i(Clk),

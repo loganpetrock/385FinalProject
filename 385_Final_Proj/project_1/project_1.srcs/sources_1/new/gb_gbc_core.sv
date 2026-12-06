@@ -5,7 +5,7 @@
 //   - Sharp SM83-compatible CPU (sm83_wrapper / GBse)
 //   - Fractional 4.194304 MHz / 8.388608 MHz clock-enable generator + KEY1 double-speed
 //   - CGB post-boot stub (0x0000-0x00FF until 0xFF50 write -> PC=0x0100, A=0x11)
-//   - MBC5 ROM/RAM banking + 32 KiB BRAM external cartridge RAM (0xA000-0xBFFF)
+//   - Header-selected MBC3/MBC5 banking + 32 KiB external cartridge RAM
 //   - 16 KiB banked VRAM (VBK 0xFF4F), 32 KiB banked WRAM (SVBK 0xFF70) + Echo RAM
 //   - 160-byte OAM + HRAM + IO registers
 //   - Timers (DIV/TIMA/TMA/TAC), Interrupt Controller (IF/IE), Joypad IRQ
@@ -27,6 +27,8 @@ module gb_gbc_core #(
     output logic [14:0] pixel_color_o,
     output logic        row_done_o,
     output logic        frame_done_o,
+    output logic [7:0]  audio_left_duty_o,
+    output logic [7:0]  audio_right_duty_o,
 
     // External DDR3 cartridge ROM interface
     output logic        cartridge_read_o,
@@ -42,6 +44,22 @@ module gb_gbc_core #(
     logic key1_prepare;
     logic dma_bus_active;
     logic cpu_ce_eff;
+    logic cart_header_valid;
+    logic [7:0] cart_type;
+    wire probing_cart = USE_MBC5 && !cart_header_valid;
+    wire use_mbc3 = USE_MBC5 && cart_type >= 8'h0F && cart_type <= 8'h13;
+    wire mbc3_has_timer = cart_type == 8'h0F || cart_type == 8'h10;
+    wire mbc3_has_ram = cart_type == 8'h10 || cart_type == 8'h12 || cart_type == 8'h13;
+
+    always_ff @(posedge clk_i) begin
+        if (!rst_n_i) begin
+            cart_header_valid <= 1'b0;
+            cart_type <= 8'h00;
+        end else if (probing_cart && cartridge_ready_i) begin
+            cart_header_valid <= 1'b1;
+            cart_type <= cartridge_data_i;
+        end
+    end
 
     gb_clock_gen #(
         .ENABLE_DIVIDER(ENABLE_CLK_DIV),
@@ -56,7 +74,7 @@ module gb_gbc_core #(
         .ppu_ce_o       (ppu_ce)
     );
 
-    assign cpu_ce_eff = cpu_ce && !dma_bus_active;
+    assign cpu_ce_eff = cpu_ce && !dma_bus_active && !probing_cart;
 
     // -------------------------------------------------------------------------
     // CPU (SM83 / GBse)
@@ -154,7 +172,7 @@ module gb_gbc_core #(
         .rst_n_i       (rst_n_i),
         .mreq_i        (bus_rd || bus_wr_pulse),
         .rd_i          (bus_rd && !boot_rom_hit),
-        .wr_i          (bus_wr_pulse && !dma_bus_active),
+        .wr_i          (bus_wr_pulse && !dma_bus_active && !use_mbc3),
         .cpu_addr_i    (bus_addr),
         .cpu_wdata_i   (bus_wdata),
         .rom_read_o    (mbc5_rom_read),
@@ -168,16 +186,33 @@ module gb_gbc_core #(
         .ram_bank_o    (unused_ram_bank)
     );
 
-    assign cartridge_read_o = rst_n_i && bus_rd && rom_window;
-    assign cartridge_addr_o = USE_MBC5 ? mbc5_rom_addr : {8'h00, bus_addr};
+    logic [23:0] mbc3_rom_addr;
+    logic [1:0] mbc3_ram_bank;
+    logic mbc3_ram_enabled;
+    logic [7:0] mbc3_rtc_data;
+    gb_mbc3_mapper mbc3 (
+        .clk_i(clk_i), .rst_n_i(rst_n_i),
+        .has_timer_i(mbc3_has_timer), .has_ram_i(mbc3_has_ram),
+        .wr_i(use_mbc3 && bus_wr_pulse && !dma_bus_active),
+        .addr_i(bus_addr), .wdata_i(bus_wdata), .rom_addr_o(mbc3_rom_addr),
+        .ram_bank_o(mbc3_ram_bank), .ram_enabled_o(mbc3_ram_enabled),
+        .rtc_data_o(mbc3_rtc_data)
+    );
+
+    assign cartridge_read_o = rst_n_i && (probing_cart || (bus_rd && rom_window));
+    assign cartridge_addr_o = probing_cart ? 24'h000147 :
+                              use_mbc3 ? mbc3_rom_addr :
+                              USE_MBC5 ? mbc5_rom_addr : {8'h00, bus_addr};
 
     // 32 KiB inferred BRAM for MBC5 external RAM (4 banks x 8 KiB)
     (* ram_style = "block" *) logic [7:0] cart_ram [0:32767];
     logic [7:0] cart_ram_out;
     wire cart_ram_sel = (bus_addr >= 16'hA000) && (bus_addr <= 16'hBFFF);
-    wire cart_ram_en  = cart_ram_sel && (USE_MBC5 ? mbc5_ram_enabled : 1'b1) && (bus_rd || bus_wr_pulse);
-    wire cart_ram_we  = cart_ram_sel && (USE_MBC5 ? mbc5_ram_enabled : 1'b1) && bus_wr_pulse;
-    wire [14:0] cart_ram_idx = USE_MBC5 ? mbc5_ram_addr[14:0] : {2'b00, bus_addr[12:0]};
+    wire cart_ram_open = use_mbc3 ? mbc3_ram_enabled : (!USE_MBC5 || mbc5_ram_enabled);
+    wire cart_ram_en  = cart_ram_sel && cart_ram_open && (bus_rd || bus_wr_pulse);
+    wire cart_ram_we  = cart_ram_sel && cart_ram_open && bus_wr_pulse;
+    wire [14:0] cart_ram_idx = use_mbc3 ? {mbc3_ram_bank, bus_addr[12:0]} :
+                              USE_MBC5 ? mbc5_ram_addr[14:0] : {2'b00, bus_addr[12:0]};
 
     always_ff @(posedge clk_i) begin
         if (cart_ram_en) begin
@@ -284,6 +319,7 @@ module gb_gbc_core #(
     // -------------------------------------------------------------------------
     wire timer_sel = io_sel && (bus_addr[6:2] == 5'b00001); // 0xFF04..0xFF07
     logic [7:0] timer_rdata;
+    logic [15:0] timer_div;
 
     gb_timer timer (
         .clk_i       (clk_i),
@@ -293,7 +329,27 @@ module gb_gbc_core #(
         .reg_addr_i  (bus_addr[1:0]),
         .reg_wdata_i (bus_wdata),
         .reg_rdata_o (timer_rdata),
-        .timer_irq_o (timer_irq)
+        .timer_irq_o (timer_irq),
+        .div_o       (timer_div)
+    );
+
+    // Both CPU speeds yield a 512 Hz falling edge, including DIV resets.
+    wire apu_div = double_speed ? timer_div[13] : timer_div[12];
+    logic prev_apu_div;
+    always_ff @(posedge clk_i)
+        prev_apu_div <= rst_n_i && apu_div;
+
+    wire apu_sel = io_sel &&
+        ((bus_addr[6:0] >= 7'h10 && bus_addr[6:0] <= 7'h1E) ||
+         (bus_addr[6:0] >= 7'h20 && bus_addr[6:0] <= 7'h26) ||
+          bus_addr[6:4] == 3'h3);
+    logic [7:0] apu_rdata;
+    gb_apu_pulse apu (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .dot_ce_i(ce_4m),
+        .frame_tick_i(prev_apu_div && !apu_div),
+        .wr_i(apu_sel && bus_wr_pulse),
+        .addr_i(bus_addr[6:0]), .wdata_i(bus_wdata), .rdata_o(apu_rdata),
+        .left_duty_o(audio_left_duty_o), .right_duty_o(audio_right_duty_o)
     );
 
     // -------------------------------------------------------------------------
@@ -403,7 +459,7 @@ module gb_gbc_core #(
         end else if (vram_sel) begin
             bus_rdata = vram_bus_access ? vram_cpu_out : 8'hFF;
         end else if (cart_ram_sel) begin
-            bus_rdata = (USE_MBC5 ? mbc5_ram_enabled : 1'b1) ? cart_ram_out : 8'hFF;
+            bus_rdata = cart_ram_open ? cart_ram_out : (use_mbc3 ? mbc3_rtc_data : 8'hFF);
         end else if (wram_sel) begin
             bus_rdata = wram_cpu_out;
         end else if (oam_sel) begin
@@ -415,8 +471,8 @@ module gb_gbc_core #(
                 bus_rdata = timer_rdata;
             else if (bus_addr[6:0] == 7'h0F)
                 bus_rdata = if_rdata;
-            else if (bus_addr[6:0] == 7'h26)
-                bus_rdata = {io_misc[7'h26][7], 3'b111, 4'b0000}; // NR52: bits 3:0 are RO channel status
+            else if (apu_sel)
+                bus_rdata = apu_rdata;
             else if (ppu_reg_sel)
                 bus_rdata = ppu_reg_rdata;
             else if (bus_addr[6:0] == 7'h46)
@@ -457,7 +513,6 @@ module gb_gbc_core #(
             for (int i = 0; i < 128; i++) io_misc[i] <= 8'hFF;
             io_misc[7'h01] <= 8'h00; // SB
             io_misc[7'h02] <= 8'h7E; // SC
-            io_misc[7'h26] <= 8'h80; // NR52 (sound on, channels idle)
             for (int i = 0; i < 127; i++) hram[i] <= 8'h00;
         end else begin
             prev_joyp_low4 <= joyp_low4;
@@ -478,7 +533,7 @@ module gb_gbc_core #(
                         7'h4F: vbk_reg      <= bus_wdata[0];
                         7'h50: if (bus_wdata != 8'h00) boot_rom_enabled <= 1'b0;
                         7'h70: svbk_reg     <= bus_wdata[2:0];
-                        default: io_misc[bus_addr[6:0]] <= bus_wdata;
+                        default: if (!apu_sel) io_misc[bus_addr[6:0]] <= bus_wdata;
                     endcase
                 end else if (hram_sel) begin
                     hram[bus_addr[6:0]] <= bus_wdata;

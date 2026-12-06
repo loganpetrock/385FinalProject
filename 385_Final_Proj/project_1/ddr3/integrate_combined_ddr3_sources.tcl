@@ -13,9 +13,14 @@ if {[get_filesets -quiet combined_ddr3_constrs] eq ""} {
 
 set source_files [list \
     [file join $source_root combined_ddr3_sources new gb_usb_ddr3_top.sv] \
+    [file join $source_root combined_ddr3_sources new gb_audio_test_tone.sv] \
     [file join $source_root sources_1 new CPU_top.sv] \
     [file join $source_root sources_1 new Latency_Controller.sv] \
     [file join $source_root sources_1 new Memory_Wrapper.sv] \
+    [file join $source_root sources_1 new gb_apu_noise_channel.sv] \
+    [file join $source_root sources_1 new gb_apu_wave_channel.sv] \
+    [file join $source_root sources_1 new gb_apu_pulse.sv] \
+    [file join $source_root sources_1 new gb_mbc3_mapper.sv] \
     [file join $source_root sources_1 new gb_mbc5_mapper.sv] \
     [file join $source_root sources_1 new gb_clock_gen.sv] \
     [file join $source_root sources_1 new gb_boot_stub.sv] \
