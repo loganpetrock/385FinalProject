@@ -16,7 +16,7 @@ module tb_gb_ppu_scanline;
     logic [14:0] pixel_addr, pixel_color;
 
     gb_ppu_gbc dut (
-        .clk_i(clk), .rst_n_i(rst_n), .ppu_ce_i(&clock_div), .cpu_ce_i(1'b1),
+        .clk_i(clk), .rst_n_i(rst_n), .ppu_ce_i(&clock_div), .cpu_ce_i(1'b1), .cgb_mode_i(1'b1),
         .reg_wr_i(reg_wr), .reg_addr_i(reg_addr), .reg_wdata_i(reg_wdata),
         .reg_rdata_o(reg_rdata), .vram_rd_o(vram_rd), .vram_addr_o(vram_addr),
         .vram_rdata_i(vram_data), .oam_rd_o(), .oam_addr_o(), .oam_rdata_i(8'b0),

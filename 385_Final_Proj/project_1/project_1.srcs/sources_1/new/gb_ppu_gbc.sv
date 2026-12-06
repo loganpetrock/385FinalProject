@@ -17,6 +17,7 @@ module gb_ppu_gbc (
     input  logic        clk_i,
     input  logic        rst_n_i,
     input  logic        ppu_ce_i,      // 4.194304 MHz dot clock enable
+    input  logic        cgb_mode_i,
     input  logic        cpu_ce_i,      // CPU T-cycle enable (for side-effect writes)
 
     // CPU register interface (0xFF40-0xFF4B, 0xFF68-0xFF6B)
@@ -270,6 +271,7 @@ module gb_ppu_gbc (
     logic [7:0] spr_attr [0:9];
     logic [7:0] spr_lo   [0:9];
     logic [7:0] spr_hi   [0:9];
+    logic [9:0] spr_precedes [0:9]; // For each sprite, the slots with higher priority.
 
     // Current BG/Window pixel & tile state
     logic [7:0]  px_x;          // 0..159
@@ -294,8 +296,9 @@ module gb_ppu_gbc (
     wire [7:0] active_x   = cur_is_win ? win_x    : bg_x;
     wire       active_map = cur_is_win ? line_lcdc[6] : line_lcdc[3];
 
-    wire [2:0] bg_tile_row = bg_tile_attr[6] ? (3'd7 - active_y[2:0]) : active_y[2:0];
-    wire       bg_tile_bank = cgb_pal_written ? bg_tile_attr[3] : 1'b0;
+    wire [2:0] bg_tile_row = (cgb_mode_i && bg_tile_attr[6]) ?
+                             (3'd7 - active_y[2:0]) : active_y[2:0];
+    wire       bg_tile_bank = cgb_mode_i && bg_tile_attr[3];
 
     // Sprite row calculation for spr_idx
     logic [3:0] spr_raw_row;
@@ -306,7 +309,7 @@ module gb_ppu_gbc (
         spr_raw_row  = (ly + 8'd16) - spr_y[spr_idx];
         spr_eff_row  = spr_attr[spr_idx][6] ? (spr_height[3:0] - 4'd1 - spr_raw_row) : spr_raw_row;
         spr_eff_tile = oam_tall_sprites ? {spr_tile[spr_idx][7:1], spr_eff_row[3]} : spr_tile[spr_idx];
-        spr_eff_bank = cgb_pal_written ? spr_attr[spr_idx][3] : 1'b0;
+        spr_eff_bank = cgb_mode_i && spr_attr[spr_idx][3];
     end
 
     // VRAM / OAM Port A read address mux
@@ -362,50 +365,67 @@ module gb_ppu_gbc (
     logic [2:0]  obj_pal;
     logic        obj_bg_prio;
     logic        obj_dmg_pal;
+    logic [9:0]  obj_visible;
+    logic [1:0]  obj_pixel [0:9];
 
     logic        use_obj;
     logic [5:0]  cram_addr;
     logic [7:0]  col_lo, col_hi;
     logic [14:0] out_rgb555;
 
+    // Resolve the scanline's X comparisons before the pixel pipeline. DMG
+    // breaks equal X coordinates by OAM index, which is the CGB default.
+    always_ff @(posedge clk_i) begin
+        if (start_line_render) begin
+            for (int s = 0; s < 10; s++) begin
+                for (int other = 0; other < 10; other++) begin
+                    if (other == s)
+                        spr_precedes[s][other] <= 1'b0;
+                    else if (cgb_mode_i)
+                        spr_precedes[s][other] <= other < s;
+                    else if (other < s)
+                        spr_precedes[s][other] <= spr_x[other] <= spr_x[s];
+                    else
+                        spr_precedes[s][other] <= spr_x[other] < spr_x[s];
+                end
+            end
+        end
+    end
+
     always_comb begin
-        bg_bit_idx = (cgb_pal_written && bg_tile_attr[5]) ? bg_px_in_tile : (3'd7 - bg_px_in_tile);
+        for (int s = 0; s < 10; s++) begin
+            logic [2:0] sx, bit_index;
+            sx = 3'(px_x - spr_x[s]);
+            bit_index = spr_attr[s][5] ? sx : (3'd7 - sx);
+            obj_pixel[s] = {spr_hi[s][bit_index], spr_lo[s][bit_index]};
+            obj_visible[s] = line_lcdc[1] && s < spr_count && obj_pixel[s] != 0 &&
+                ({1'b0, px_x} + 9'd8 >= {1'b0, spr_x[s]}) && (px_x < spr_x[s]);
+        end
+    end
+
+    always_comb begin
+        bg_bit_idx = (cgb_mode_i && bg_tile_attr[5]) ? bg_px_in_tile : (3'd7 - bg_px_in_tile);
         bg_ci      = {bg_row_hi[bg_bit_idx], bg_row_lo[bg_bit_idx]};
-        bg_pal     = cgb_pal_written ? bg_tile_attr[2:0] : 3'd0;
-        bg_prio    = cgb_pal_written ? bg_tile_attr[7]   : 1'b0;
+        bg_pal     = bg_tile_attr[2:0];
+        bg_prio    = bg_tile_attr[7];
 
         // Find highest-priority visible sprite at px_x
-        obj_hit     = 1'b0;
+        obj_hit     = |obj_visible;
         obj_ci      = 2'd0;
         obj_pal     = 3'd0;
         obj_bg_prio = 1'b0;
         obj_dmg_pal = 1'b0;
-
-        if (line_lcdc[1]) begin
-            for (int s = 0; s < 10; s++) begin
-                if (!obj_hit && (s < spr_count)) begin
-                    if (({1'b0, px_x} + 9'd8 >= {1'b0, spr_x[s]}) &&
-                        ({1'b0, px_x} < {1'b0, spr_x[s]})) begin
-                        logic [2:0] sx;
-                        logic [2:0] sbit;
-                        logic [1:0] sci;
-                        sx   = (px_x + 8'd8) - spr_x[s];
-                        sbit = spr_attr[s][5] ? sx : (3'd7 - sx);
-                        sci  = {spr_hi[s][sbit], spr_lo[s][sbit]};
-                        if (sci != 2'd0) begin
-                            obj_hit     = 1'b1;
-                            obj_ci      = sci;
-                            obj_pal     = spr_attr[s][2:0];
-                            obj_bg_prio = spr_attr[s][7];
-                            obj_dmg_pal = spr_attr[s][4];
-                        end
-                    end
-                end
+        for (int s = 0; s < 10; s++) begin
+            if (obj_visible[s] && !(|(obj_visible & spr_precedes[s]))) begin
+                obj_ci      |= obj_pixel[s];
+                obj_pal     |= spr_attr[s][2:0];
+                obj_bg_prio |= spr_attr[s][7];
+                obj_dmg_pal |= spr_attr[s][4];
             end
         end
 
         // Priority resolution -> palette address (Stage 1, registered below)
-        if (cgb_pal_written) begin
+        if (cgb_mode_i) begin
             if (!obj_hit)
                 use_obj = 1'b0;
             else if (!line_lcdc[0])
@@ -425,7 +445,7 @@ module gb_ppu_gbc (
             mapped_bg_ci  = line_lcdc[0] ? bgp[{bg_ci, 1'b0} +: 2] : 2'd0;
             mapped_obj_ci = obj_dmg_pal ? obp1[{obj_ci, 1'b0} +: 2] : obp0[{obj_ci, 1'b0} +: 2];
 
-            use_obj   = obj_hit && (!(obj_bg_prio && (bg_ci != 2'd0)));
+            use_obj   = obj_hit && !(line_lcdc[0] && obj_bg_prio && bg_ci != 2'd0);
             cram_addr = use_obj ? {3'd0, mapped_obj_ci, 1'b0} : {3'd0, mapped_bg_ci, 1'b0};
         end
     end
@@ -532,7 +552,7 @@ module gb_ppu_gbc (
                         line_scx           <= scx;
                         line_scy           <= scy;
                         line_wx            <= wx;
-                        line_window_enabled <= lcdc[5] && (ly >= wy);
+                        line_window_enabled <= lcdc[5] && (cgb_mode_i || lcdc[0]) && (ly >= wy);
                         px_x               <= 8'd0;
                         fb_line_base       <= {ly, 7'd0} + {2'd0, ly, 5'd0}; // ly * 160
                         spr_idx            <= 4'd0;
@@ -614,7 +634,7 @@ module gb_ppu_gbc (
                 R_BG_REQ_ID: rstate <= R_BG_CAP_ID;
                 R_BG_CAP_ID: begin
                     bg_tile_id <= vram_rdata_i;
-                    rstate     <= R_BG_REQ_ATTR;
+                    rstate     <= cgb_mode_i ? R_BG_REQ_ATTR : R_BG_REQ_LO;
                 end
                 R_BG_REQ_ATTR: rstate <= R_BG_CAP_ATTR;
                 R_BG_CAP_ATTR: begin

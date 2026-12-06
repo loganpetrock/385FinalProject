@@ -278,6 +278,37 @@ The earlier interactive image and the new Target Chase bitstream both passed
 board acceptance on 2026-12-05. The Target Chase build was programmed again,
 and the user confirmed that its HDMI display and game output were working.
 
+### Game Boy Color demo over UART
+
+Connect the Urbana programming USB cable, USB keyboard, and HDMI monitor.
+For audio, use the board's 3.5 mm jack and leave SW0 and SW1 off to hear the
+game. From `385_Final_Proj/project_1`, build and program, then send a local ROM:
+
+```powershell
+& .\cpu_test\build_combined_ddr3_bitstream.bat
+& .\cpu_test\program_combined_ddr3.bat
+powershell -ExecutionPolicy Bypass -File .\cpu_test\send_uart_rom.ps1 -RomPath 'C:\ROMs\game.gbc' -Port COM4
+```
+
+Use your ROM's path and the COM port assigned to the Urbana. After programming, the
+display can stay blank while DDR3 waits for the ROM. LED1 indicates a completed
+load and LED2 indicates a load error. To switch games, reset the Urbana with
+BTN0, release it, and send the next ROM.
+
+The PC sends the ROM over UART into DDR3. MicroBlaze handles USB input. Use
+the arrow keys or WASD for the D-pad, C or Space for A, V or X for B, Enter
+for Start, and right Shift for Select.
+
+The combined build supports standard MBC1, MBC3, MBC5, and ROM-only
+cartridges. Header flags select monochrome or color mode. The board runs
+all four Game Boy audio channels through stereo PWM. Cartridge RAM and
+the MBC3 clock state are volatile across power cycles.
+
+For demo acceptance, check Mario World 1-1 for clean scrolling and tiles
+after a power-up, responsive controls, and audible music and effects. Start
+a new game in Zelda after the intro. In Pokémon Gold, check audio and
+confirm that the Pokégear clock advances past a minute boundary.
+
 ## Raw SD-card ROM source foundation (2026-12-03)
 
 `gb_sdcard_rom_source.sv` adapts the course-provided XESS `SdCardCtrl` to the

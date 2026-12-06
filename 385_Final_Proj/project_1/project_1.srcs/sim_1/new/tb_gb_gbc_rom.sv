@@ -6,6 +6,7 @@
 // +VRAM_OUT=<path> optionally dumps both VRAM banks from the same capture.
 // +EXPECT_AUDIO requires the ROM to produce changing audio duty.
 // +EXPECT_NOISE also requires a routed channel 4 waveform.
+// +EXPECT_HRAM_MARKER=<hex> checks a diagnostic ROM's result at FF80.
 module tb_gb_gbc_rom;
     logic clk = 1'b0;
     always #5 clk = ~clk; // 100 MHz
@@ -168,6 +169,7 @@ module tb_gb_gbc_rom;
     int target_frames;
     int startup_cycles;
     int fd, nread, i;
+    logic [7:0] expected_hram_marker;
 
     initial begin
         if (!$value$plusargs("ROM=%s", rom_path))
@@ -267,6 +269,9 @@ module tb_gb_gbc_rom;
 
         if (!saw_entry_0100) $fatal(1, "FAIL: CPU never reached 0x0100!");
         if (frame_count < target_frames) $fatal(1, "FAIL: Timed out waiting for %0d frames!", target_frames);
+        if ($value$plusargs("EXPECT_HRAM_MARKER=%h", expected_hram_marker) &&
+            dut.hram[0] !== expected_hram_marker)
+            $fatal(1, "FAIL: FF80 result %h, expected %h", dut.hram[0], expected_hram_marker);
         $display("Stereo audio duty transitions: %0d", audio_transitions);
         $display("Routed noise sample transitions: %0d", noise_transitions);
         if ($test$plusargs("EXPECT_AUDIO") && audio_transitions < 10)

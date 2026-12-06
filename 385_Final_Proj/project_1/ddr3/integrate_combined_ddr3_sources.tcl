@@ -20,6 +20,7 @@ set source_files [list \
     [file join $source_root sources_1 new gb_apu_noise_channel.sv] \
     [file join $source_root sources_1 new gb_apu_wave_channel.sv] \
     [file join $source_root sources_1 new gb_apu_pulse.sv] \
+    [file join $source_root sources_1 new gb_mbc1_mapper.sv] \
     [file join $source_root sources_1 new gb_mbc3_mapper.sv] \
     [file join $source_root sources_1 new gb_mbc5_mapper.sv] \
     [file join $source_root sources_1 new gb_clock_gen.sv] \

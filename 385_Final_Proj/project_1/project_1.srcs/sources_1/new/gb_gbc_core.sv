@@ -46,18 +46,55 @@ module gb_gbc_core #(
     logic cpu_ce_eff;
     logic cart_header_valid;
     logic [7:0] cart_type;
+    logic [2:0] cart_rom_size;
+    logic [7:0] cart_ram_size;
+    logic cgb_mode;
+    logic [1:0] header_field;
+    logic header_wait_release;
+    logic [8:0] header_addr;
     wire probing_cart = USE_MBC5 && !cart_header_valid;
+    wire use_mbc1 = USE_MBC5 && cart_type >= 8'h01 && cart_type <= 8'h03;
     wire use_mbc3 = USE_MBC5 && cart_type >= 8'h0F && cart_type <= 8'h13;
+    wire use_rom_only = USE_MBC5 && (cart_type == 8'h00 || cart_type == 8'h08 || cart_type == 8'h09);
+    wire rom_only_ram = cart_type != 0 && cart_ram_size != 0;
     wire mbc3_has_timer = cart_type == 8'h0F || cart_type == 8'h10;
     wire mbc3_has_ram = cart_type == 8'h10 || cart_type == 8'h12 || cart_type == 8'h13;
 
+    always_comb begin
+        case (header_field)
+            0: header_addr = 9'h143;
+            1: header_addr = 9'h147;
+            2: header_addr = 9'h148;
+            default: header_addr = 9'h149;
+        endcase
+    end
+
+    // The ROM reader holds ready until the request is released.
     always_ff @(posedge clk_i) begin
         if (!rst_n_i) begin
             cart_header_valid <= 1'b0;
             cart_type <= 8'h00;
-        end else if (probing_cart && cartridge_ready_i) begin
-            cart_header_valid <= 1'b1;
-            cart_type <= cartridge_data_i;
+            cart_rom_size <= 0;
+            cart_ram_size <= 0;
+            cgb_mode <= 1'b1;
+            header_field <= 0;
+            header_wait_release <= 0;
+        end else if (probing_cart) begin
+            if (header_wait_release) begin
+                if (!cartridge_ready_i) begin
+                    header_wait_release <= 0;
+                    if (header_field == 3) cart_header_valid <= 1;
+                    else header_field <= header_field + 1'b1;
+                end
+            end else if (cartridge_ready_i) begin
+                header_wait_release <= 1;
+                case (header_field)
+                    0: cgb_mode <= cartridge_data_i[7];
+                    1: cart_type <= cartridge_data_i;
+                    2: cart_rom_size <= cartridge_data_i <= 8'h06 ? cartridge_data_i[2:0] : 3'd6;
+                    3: cart_ram_size <= cartridge_data_i;
+                endcase
+            end
         end
     end
 
@@ -144,6 +181,7 @@ module gb_gbc_core #(
 
     gb_boot_stub boot_stub (
         .addr_i (bus_addr[7:0]),
+        .cgb_mode_i(cgb_mode),
         .data_o (boot_stub_data)
     );
 
@@ -172,7 +210,7 @@ module gb_gbc_core #(
         .rst_n_i       (rst_n_i),
         .mreq_i        (bus_rd || bus_wr_pulse),
         .rd_i          (bus_rd && !boot_rom_hit),
-        .wr_i          (bus_wr_pulse && !dma_bus_active && !use_mbc3),
+        .wr_i          (bus_wr_pulse && !dma_bus_active && !use_mbc1 && !use_mbc3 && !use_rom_only),
         .cpu_addr_i    (bus_addr),
         .cpu_wdata_i   (bus_wdata),
         .rom_read_o    (mbc5_rom_read),
@@ -199,20 +237,35 @@ module gb_gbc_core #(
         .rtc_data_o(mbc3_rtc_data)
     );
 
-    assign cartridge_read_o = rst_n_i && (probing_cart || (bus_rd && rom_window));
-    assign cartridge_addr_o = probing_cart ? 24'h000147 :
-                              use_mbc3 ? mbc3_rom_addr :
-                              USE_MBC5 ? mbc5_rom_addr : {8'h00, bus_addr};
+    logic [23:0] mbc1_rom_addr;
+    logic [14:0] mbc1_ram_addr;
+    logic mbc1_ram_enabled;
+    gb_mbc1_mapper mbc1 (
+        .clk_i(clk_i), .rst_n_i(rst_n_i), .wr_i(use_mbc1 && bus_wr_pulse && !dma_bus_active),
+        .has_ram_i(cart_type != 8'h01), .rom_size_i(cart_rom_size), .ram_size_i(cart_ram_size),
+        .addr_i(bus_addr), .wdata_i(bus_wdata), .rom_addr_o(mbc1_rom_addr),
+        .ram_addr_o(mbc1_ram_addr), .ram_enabled_o(mbc1_ram_enabled)
+    );
 
-    // 32 KiB inferred BRAM for MBC5 external RAM (4 banks x 8 KiB)
+    assign cartridge_read_o = rst_n_i && (probing_cart ? !header_wait_release : (bus_rd && rom_window));
+    assign cartridge_addr_o = probing_cart ? {15'd0, header_addr} :
+                              use_mbc1 ? mbc1_rom_addr :
+                              use_mbc3 ? mbc3_rom_addr :
+                              (USE_MBC5 && !use_rom_only) ? mbc5_rom_addr : {8'h00, bus_addr};
+
+    // 32 KiB inferred BRAM for cartridge RAM (4 banks x 8 KiB).
     (* ram_style = "block" *) logic [7:0] cart_ram [0:32767];
     logic [7:0] cart_ram_out;
     wire cart_ram_sel = (bus_addr >= 16'hA000) && (bus_addr <= 16'hBFFF);
-    wire cart_ram_open = use_mbc3 ? mbc3_ram_enabled : (!USE_MBC5 || mbc5_ram_enabled);
+    wire cart_ram_open = use_mbc1 ? mbc1_ram_enabled :
+                         use_mbc3 ? mbc3_ram_enabled :
+                         use_rom_only ? rom_only_ram : (!USE_MBC5 || mbc5_ram_enabled);
     wire cart_ram_en  = cart_ram_sel && cart_ram_open && (bus_rd || bus_wr_pulse);
     wire cart_ram_we  = cart_ram_sel && cart_ram_open && bus_wr_pulse;
-    wire [14:0] cart_ram_idx = use_mbc3 ? {mbc3_ram_bank, bus_addr[12:0]} :
-                              USE_MBC5 ? mbc5_ram_addr[14:0] : {2'b00, bus_addr[12:0]};
+    wire [14:0] cart_ram_idx = use_mbc1 ? mbc1_ram_addr :
+                              use_mbc3 ? {mbc3_ram_bank, bus_addr[12:0]} :
+                              (USE_MBC5 && !use_rom_only) ? mbc5_ram_addr[14:0] :
+                              {2'b00, bus_addr[12:0]};
 
     always_ff @(posedge clk_i) begin
         if (cart_ram_en) begin
@@ -379,7 +432,7 @@ module gb_gbc_core #(
     // -------------------------------------------------------------------------
     wire ppu_reg_sel = io_sel && (
         ((bus_addr[6:0] >= 7'h40) && (bus_addr[6:0] <= 7'h4B) && (bus_addr[6:0] != 7'h46)) ||
-        ((bus_addr[6:0] >= 7'h68) && (bus_addr[6:0] <= 7'h6B))
+        (cgb_mode && (bus_addr[6:0] >= 7'h68) && (bus_addr[6:0] <= 7'h6B))
     );
     logic [7:0] ppu_reg_rdata;
     logic       ppu_hblank_pulse;
@@ -389,6 +442,7 @@ module gb_gbc_core #(
         .clk_i          (clk_i),
         .rst_n_i        (rst_n_i),
         .ppu_ce_i       (ppu_ce),
+        .cgb_mode_i     (cgb_mode),
         .cpu_ce_i       (cpu_ce_eff),
         .reg_wr_i       (ppu_reg_sel && !dma_bus_active && cpu_bus_req && cpu_wr && cpu_wait_n),
         .reg_addr_i     (bus_addr[6:0]),
@@ -427,11 +481,11 @@ module gb_gbc_core #(
         .rst_n_i            (rst_n_i),
         .cpu_ce_i           (cpu_ce_eff),
         .oam_dma_wr_i       (cpu_io_wr && (bus_addr[6:0] == 7'h46)),
-        .hdma1_wr_i         (cpu_io_wr && (bus_addr[6:0] == 7'h51)),
-        .hdma2_wr_i         (cpu_io_wr && (bus_addr[6:0] == 7'h52)),
-        .hdma3_wr_i         (cpu_io_wr && (bus_addr[6:0] == 7'h53)),
-        .hdma4_wr_i         (cpu_io_wr && (bus_addr[6:0] == 7'h54)),
-        .hdma5_wr_i         (cpu_io_wr && (bus_addr[6:0] == 7'h55)),
+        .hdma1_wr_i         (cgb_mode && cpu_io_wr && (bus_addr[6:0] == 7'h51)),
+        .hdma2_wr_i         (cgb_mode && cpu_io_wr && (bus_addr[6:0] == 7'h52)),
+        .hdma3_wr_i         (cgb_mode && cpu_io_wr && (bus_addr[6:0] == 7'h53)),
+        .hdma4_wr_i         (cgb_mode && cpu_io_wr && (bus_addr[6:0] == 7'h54)),
+        .hdma5_wr_i         (cgb_mode && cpu_io_wr && (bus_addr[6:0] == 7'h55)),
         .reg_wdata_i        (bus_wdata),
         .oam_dma_rdata_o    (oam_dma_rdata),
         .hdma5_rdata_o      (hdma5_rdata),
@@ -446,6 +500,12 @@ module gb_gbc_core #(
         .mem_rdata_i        (bus_rdata),
         .mem_ready_i        (cartridge_ready_i)
     );
+
+    wire dmg_unused_reg = !cgb_mode &&
+        (bus_addr[6:0] == 7'h4D || bus_addr[6:0] == 7'h4F ||
+         (bus_addr[6:0] >= 7'h51 && bus_addr[6:0] <= 7'h56) ||
+         (bus_addr[6:0] >= 7'h68 && bus_addr[6:0] <= 7'h6C) ||
+         bus_addr[6:0] == 7'h70);
 
     // -------------------------------------------------------------------------
     // Read Data Mux (CPU & DMA)
@@ -477,6 +537,8 @@ module gb_gbc_core #(
                 bus_rdata = ppu_reg_rdata;
             else if (bus_addr[6:0] == 7'h46)
                 bus_rdata = oam_dma_rdata;
+            else if (dmg_unused_reg)
+                bus_rdata = 8'hFF;
             else if (bus_addr[6:0] == 7'h4D)
                 bus_rdata = {double_speed, 6'b111111, key1_prepare};
             else if (bus_addr[6:0] == 7'h4F)
@@ -526,7 +588,7 @@ module gb_gbc_core #(
             end
 
             if (bus_wr_pulse) begin
-                if (io_sel) begin
+                if (io_sel && !dmg_unused_reg) begin
                     case (bus_addr[6:0])
                         7'h00: joyp_sel     <= bus_wdata[5:4];
                         7'h4D: key1_prepare <= bus_wdata[0];
