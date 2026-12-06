@@ -3,6 +3,7 @@
 // Generic GBC ROM simulation harness for gb_gbc_core.
 // Loads a raw .gb/.gbc binary via +ROM=<path>, runs for +FRAMES=<n> frames
 // (default 5), and dumps the rendered 160x144 RGB framebuffer to +OUT=<path>.
+// +VRAM_OUT=<path> optionally dumps both VRAM banks from the same capture.
 module tb_gb_gbc_rom;
     logic clk = 1'b0;
     always #5 clk = ~clk; // 100 MHz
@@ -47,18 +48,51 @@ module tb_gb_gbc_rom;
         .cartridge_ready_i     (cart_ready)
     );
 
-    // Behavioral 1-cycle cartridge ROM responder (models cached DDR3)
+    // Behavioral cartridge ROM responder with optional multi-cycle DDR3 miss latency (+DDR_LAT=N)
+    int ddr_lat;
+    int lat_cnt;
+    logic [23:0] lat_addr;
+    logic [19:0] cache_tag;
+    logic        cache_valid;
+    logic        req_active;
+
     always_ff @(posedge clk) begin
         if (!rst_n) begin
-            cart_data  <= 8'hFF;
-            cart_ready <= 1'b0;
-        end else begin
+            cart_data   <= 8'hFF;
+            cart_ready  <= 1'b0;
+            lat_cnt     <= 0;
+            lat_addr    <= 24'h0;
+            cache_tag   <= 20'h0;
+            cache_valid <= 1'b0;
+            req_active  <= 1'b0;
+        end else if (ddr_lat == 0) begin
             cart_ready <= cart_read;
             if (cart_read) begin
                 if (int'(cart_addr) < rom_size)
                     cart_data <= rom_mem[cart_addr];
                 else
                     cart_data <= 8'hFF;
+            end
+        end else begin
+            if (!cart_read) begin
+                cart_ready <= 1'b0;
+                req_active <= 1'b0;
+            end else if (!req_active || (cart_addr != lat_addr)) begin
+                req_active <= 1'b1;
+                lat_addr   <= cart_addr;
+                cart_ready <= 1'b0;
+                if (cache_valid && (cache_tag == cart_addr[23:4]))
+                    lat_cnt <= 2; // 2-cycle cache hit (matches CDC + bridge)
+                else
+                    lat_cnt <= ddr_lat; // multi-cycle DDR3 miss
+            end else if (lat_cnt > 0) begin
+                lat_cnt <= lat_cnt - 1;
+                if (lat_cnt == 1) begin
+                    cache_tag   <= lat_addr[23:4];
+                    cache_valid <= 1'b1;
+                    cart_data   <= (int'(lat_addr) < rom_size) ? rom_mem[lat_addr] : 8'hFF;
+                    cart_ready  <= 1'b1;
+                end
             end
         end
     end
@@ -88,9 +122,10 @@ module tb_gb_gbc_rom;
             if (frame_done) begin
                 frame_count <= frame_count + 1;
                 if (((frame_count + 1) % 10) == 0)
-                    $display("Frame %0d: PC=0x%04h LCDC=0x%02h dbl=%0b hdma=%0b bank=%0d",
+                    $display("Frame %0d: PC=0x%04h LCDC=0x%02h dbl=%0b hdma=%0b bank=%0d SCX=%0d SCY=%0d",
                              frame_count + 1, dut.cpu_addr, dut.ppu.lcdc,
-                             dut.double_speed, dut.dma.hdma_active, dut.mbc5.rom_bank);
+                             dut.double_speed, dut.dma.hdma_active, dut.mbc5.rom_bank,
+                             dut.ppu.scx, dut.ppu.scy);
             end
             if (dut.cpu_addr == 16'h0100 && dut.cpu_m1 && dut.cpu_rd)
                 saw_entry_0100 <= 1'b1;
@@ -103,7 +138,9 @@ module tb_gb_gbc_rom;
 
     string rom_path;
     string out_path;
+    string vram_out_path;
     int target_frames;
+    int startup_cycles;
     int fd, nread, i;
 
     initial begin
@@ -111,8 +148,14 @@ module tb_gb_gbc_rom;
             rom_path = "C:/dev/385FinalProject/385_Final_Proj/project_1/roms/legal_targets/cgb-acid2/cgb-acid2.gbc";
         if (!$value$plusargs("OUT=%s", out_path))
             out_path = "frame_out.ppm";
+        if (!$value$plusargs("VRAM_OUT=%s", vram_out_path))
+            vram_out_path = "";
         if (!$value$plusargs("FRAMES=%d", target_frames))
             target_frames = 5;
+        if (!$value$plusargs("STARTUP_CYCLES=%d", startup_cycles))
+            startup_cycles = 200000;
+        if (!$value$plusargs("DDR_LAT=%d", ddr_lat))
+            ddr_lat = 0;
 
         for (i = 0; i < MAX_ROM; i++) rom_mem[i] = 8'hFF;
         for (i = 0; i < 23040; i++) fb[i] = 15'h0000;
@@ -133,18 +176,36 @@ module tb_gb_gbc_rom;
         // Run until target_frames complete or timeout
         begin : run_loop
             automatic int cycles = 0;
-            automatic int max_cycles = target_frames * 350000 + 200000;
+            // Some ROMs initialize resources with the LCD off for many frames.
+            automatic int max_cycles = target_frames * 350000 + startup_cycles;
             automatic bit press_start = $test$plusargs("PRESS_START");
+            automatic bit mario_play  = $test$plusargs("MARIO_PLAY");
             while (frame_count < target_frames && cycles < max_cycles) begin
                 @(posedge clk);
                 cycles++;
-                if (press_start &&
+                buttons_low = 8'hFF;
+                if (mario_play) begin
+                    // Use A for the file and map screens. Start opens Copy/Clear
+                    // on the file screen.
+                    if ((frame_count >= 165 && frame_count <= 172) ||
+                        (frame_count >= 210 && frame_count <= 217) ||
+                        (frame_count >= 255 && frame_count <= 262) ||
+                        (frame_count >= 295 && frame_count <= 302))
+                        buttons_low = 8'h7F; // Start
+                    else if ((frame_count >= 190 && frame_count <= 195) ||
+                             (frame_count >= 235 && frame_count <= 240) ||
+                             (frame_count >= 275 && frame_count <= 280) ||
+                             (frame_count >= 345 && frame_count <= 350) ||
+                             (frame_count >= 385 && frame_count <= 392) ||
+                             (frame_count >= 440 && frame_count <= 447) ||
+                             (frame_count >= 520 && frame_count <= 527))
+                        buttons_low = 8'hEF; // A button
+                end else if (press_start &&
                     ((frame_count >= 40 && frame_count <= 45) ||
                      (frame_count >= 80 && frame_count <= 85) ||
-                     (frame_count >= 115 && frame_count <= 120)))
+                     (frame_count >= 115 && frame_count <= 120))) begin
                     buttons_low = 8'h7F; // Start pressed
-                else
-                    buttons_low = 8'hFF;
+                end
             end
             $display("Stopped after %0d cycles, frames=%0d, entry_0100=%0b, vblank_irq=%0b, lcd_wr=%0b, PC=0x%04h, LCDC=0x%02h, LY=%0d, cgb_pal=%0b",
                      cycles, frame_count, saw_entry_0100, saw_vblank_irq, saw_lcd_write,
@@ -172,6 +233,10 @@ module tb_gb_gbc_rom;
             end
             $fclose(fd);
             $display("Wrote PPM frame to %s", out_path);
+        end
+        if (vram_out_path != "") begin
+            $writememh(vram_out_path, dut.VRAM_0.mem);
+            $display("Wrote the two VRAM banks to %s", vram_out_path);
         end
 
         if (!saw_entry_0100) $fatal(1, "FAIL: CPU never reached 0x0100!");

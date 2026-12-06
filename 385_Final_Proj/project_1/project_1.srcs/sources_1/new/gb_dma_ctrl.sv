@@ -64,7 +64,7 @@ module gb_dma_ctrl (
     logic [7:0]  xfer_byte;
 
     assign oam_dma_rdata_o  = oam_dma_page;
-    assign hdma5_rdata_o    = hdma_active ? {1'b0, hdma_blocks} : 8'hFF;
+    assign hdma5_rdata_o    = {!hdma_active, hdma_blocks};
     assign dma_bus_active_o = (state != IDLE);
 
     always_comb begin

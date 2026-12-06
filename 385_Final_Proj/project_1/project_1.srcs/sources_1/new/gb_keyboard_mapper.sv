@@ -17,6 +17,8 @@ module gb_keyboard_mapper (
     localparam logic [7:0] HID_S            = 8'h16;
     localparam logic [7:0] HID_V            = 8'h19;
     localparam logic [7:0] HID_W            = 8'h1A;
+    localparam logic [7:0] HID_X            = 8'h1B;
+    localparam logic [7:0] HID_SPACE        = 8'h2C;
     localparam logic [7:0] HID_RIGHT_ARROW  = 8'h4F;
     localparam logic [7:0] HID_LEFT_ARROW   = 8'h50;
     localparam logic [7:0] HID_DOWN_ARROW   = 8'h51;
@@ -40,10 +42,10 @@ module gb_keyboard_mapper (
         buttons_pressed_low_o = 8'hFF;
 
         // Action buttons.
-        if (key_pressed(HID_ENTER))        buttons_pressed_low_o[7] = 1'b0;
-        if (modifier[5])                   buttons_pressed_low_o[6] = 1'b0;
-        if (key_pressed(HID_V))            buttons_pressed_low_o[5] = 1'b0;
-        if (key_pressed(HID_C))            buttons_pressed_low_o[4] = 1'b0;
+        if (key_pressed(HID_ENTER))                              buttons_pressed_low_o[7] = 1'b0;
+        if (modifier[5])                                         buttons_pressed_low_o[6] = 1'b0;
+        if (key_pressed(HID_V) || key_pressed(HID_X))            buttons_pressed_low_o[5] = 1'b0;
+        if (key_pressed(HID_C) || key_pressed(HID_SPACE))        buttons_pressed_low_o[4] = 1'b0;
 
         // Direction buttons, with WASD and arrow-key aliases.
         if (key_pressed(HID_S) || key_pressed(HID_DOWN_ARROW))

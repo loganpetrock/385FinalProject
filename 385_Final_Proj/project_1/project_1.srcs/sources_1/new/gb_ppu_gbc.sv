@@ -46,7 +46,9 @@ module gb_ppu_gbc (
     output logic        vblank_irq_o,
     output logic        stat_irq_o,
     output logic        hblank_pulse_o,
-    output logic        in_hblank_o
+    output logic        in_hblank_o,
+    output logic        cpu_vram_blocked_o,
+    output logic        cpu_oam_blocked_o
 );
     // -------------------------------------------------------------------------
     // LCD Registers & CGB Palette RAM
@@ -72,6 +74,8 @@ module gb_ppu_gbc (
 
     wire lcd_en     = lcdc[7];
     assign in_hblank_o = (!lcd_en) || ((ly < 8'd144) && (mode == 2'd0));
+    assign cpu_vram_blocked_o = lcd_en && (mode == 2'd3);
+    assign cpu_oam_blocked_o  = lcd_en && ((mode == 2'd2) || (mode == 2'd3));
     wire ly_eq_lyc  = (ly == lyc);
     wire stat_line  = lcd_en && (
         (stat_en[3] && ly_eq_lyc) ||
@@ -95,9 +99,9 @@ module gb_ppu_gbc (
             7'h4A: reg_rdata_o = wy;
             7'h4B: reg_rdata_o = wx;
             7'h68: reg_rdata_o = {bgpi[7], 1'b1, bgpi[5:0]};
-            7'h69: reg_rdata_o = bg_cram[bgpi[5:0]];
+            7'h69: reg_rdata_o = cpu_vram_blocked_o ? 8'hFF : bg_cram[bgpi[5:0]];
             7'h6A: reg_rdata_o = {obpi[7], 1'b1, obpi[5:0]};
-            7'h6B: reg_rdata_o = obj_cram[obpi[5:0]];
+            7'h6B: reg_rdata_o = cpu_vram_blocked_o ? 8'hFF : obj_cram[obpi[5:0]];
             default: reg_rdata_o = 8'hFF;
         endcase
     end
@@ -166,14 +170,18 @@ module gb_ppu_gbc (
                     7'h4B: wx      <= reg_wdata_i;
                     7'h68: bgpi    <= {reg_wdata_i[7], 1'b0, reg_wdata_i[5:0]};
                     7'h69: begin
-                        bg_cram[bgpi[5:0]] <= reg_wdata_i;
-                        cgb_pal_written    <= 1'b1;
+                        if (!cpu_vram_blocked_o) begin
+                            bg_cram[bgpi[5:0]] <= reg_wdata_i;
+                            cgb_pal_written    <= 1'b1;
+                        end
                         if (bgpi[7]) bgpi[5:0] <= bgpi[5:0] + 6'd1;
                     end
                     7'h6A: obpi    <= {reg_wdata_i[7], 1'b0, reg_wdata_i[5:0]};
                     7'h6B: begin
-                        obj_cram[obpi[5:0]] <= reg_wdata_i;
-                        cgb_pal_written     <= 1'b1;
+                        if (!cpu_vram_blocked_o) begin
+                            obj_cram[obpi[5:0]] <= reg_wdata_i;
+                            cgb_pal_written     <= 1'b1;
+                        end
                         if (obpi[7]) obpi[5:0] <= obpi[5:0] + 6'd1;
                     end
                     default: begin end
@@ -193,10 +201,15 @@ module gb_ppu_gbc (
                 mode <= 2'd0;
             end else if (ppu_ce_i) begin
                 if (dot == 9'd0 && ly < 8'd144) begin
-                    mode           <= 2'd2;
-                    start_oam_scan <= 1'b1;
+                    mode <= 2'd2;
                 end else if (dot == 9'd80 && ly < 8'd144) begin
-                    mode              <= 2'd3;
+                    mode <= 2'd3;
+                end else if (dot == 9'd90 && ly < 8'd144) begin
+                    // Run OAM scan after LYC STAT ISRs have updated LCDC/OAM
+                    start_oam_scan <= 1'b1;
+                end else if (dot == 9'd150 && ly < 8'd144) begin
+                    // Render line after LYC STAT ISRs have updated SCX/SCY/LCDC,
+                    // finishing well before HBlank (dot 252) in both sim and hardware
                     start_line_render <= 1'b1;
                 end else if (dot == 9'd252 && ly < 8'd144) begin
                     mode           <= 2'd0;
@@ -226,7 +239,7 @@ module gb_ppu_gbc (
     // High-speed 100 MHz Scanline Renderer (OAM Scan + Sprite Fetch + Pixel Out)
     // -------------------------------------------------------------------------
     typedef enum logic [4:0] {
-        R_IDLE,
+        R_IDLE, R_START_BG,
         // Mode 2 OAM scan (40 entries x 4 bytes)
         R_OAM_REQ_Y, R_OAM_CAP_Y,
         R_OAM_REQ_X, R_OAM_CAP_X,
@@ -268,16 +281,18 @@ module gb_ppu_gbc (
     logic [7:0]  bg_row_lo;
     logic [7:0]  bg_row_hi;
     logic [2:0]  bg_px_in_tile;
+    logic [7:0]  line_lcdc, line_scx, line_scy, line_wx;
+    logic        line_window_enabled;
+    logic        oam_tall_sprites;
 
     // Helpers for current pixel / tile coordinates
-    wire [7:0] spr_height = lcdc[2] ? 8'd16 : 8'd8;
-    wire       next_is_win = lcdc[5] && (ly >= wy) && ({1'b0, px_x} + 9'd7 >= {1'b0, wx});
+    wire [7:0] spr_height = oam_tall_sprites ? 8'd16 : 8'd8;
 
-    wire [7:0] bg_y       = ly + scy;
-    wire [7:0] bg_x       = px_x + scx;
+    wire [7:0] bg_y       = ly + line_scy;
+    wire [7:0] bg_x       = px_x + line_scx;
     wire [7:0] active_y   = cur_is_win ? win_line : bg_y;
     wire [7:0] active_x   = cur_is_win ? win_x    : bg_x;
-    wire       active_map = cur_is_win ? lcdc[6]  : lcdc[3];
+    wire       active_map = cur_is_win ? line_lcdc[6] : line_lcdc[3];
 
     wire [2:0] bg_tile_row = bg_tile_attr[6] ? (3'd7 - active_y[2:0]) : active_y[2:0];
     wire       bg_tile_bank = cgb_pal_written ? bg_tile_attr[3] : 1'b0;
@@ -290,7 +305,7 @@ module gb_ppu_gbc (
     always_comb begin
         spr_raw_row  = (ly + 8'd16) - spr_y[spr_idx];
         spr_eff_row  = spr_attr[spr_idx][6] ? (spr_height[3:0] - 4'd1 - spr_raw_row) : spr_raw_row;
-        spr_eff_tile = lcdc[2] ? {spr_tile[spr_idx][7:1], spr_eff_row[3]} : spr_tile[spr_idx];
+        spr_eff_tile = oam_tall_sprites ? {spr_tile[spr_idx][7:1], spr_eff_row[3]} : spr_tile[spr_idx];
         spr_eff_bank = cgb_pal_written ? spr_attr[spr_idx][3] : 1'b0;
     end
 
@@ -326,11 +341,11 @@ module gb_ppu_gbc (
             end
             R_BG_REQ_LO: begin
                 vram_rd_o   = 1'b1;
-                vram_addr_o = {bg_tile_bank, (lcdc[4] ? 1'b0 : ~bg_tile_id[7]), bg_tile_id, bg_tile_row, 1'b0};
+                vram_addr_o = {bg_tile_bank, (line_lcdc[4] ? 1'b0 : ~bg_tile_id[7]), bg_tile_id, bg_tile_row, 1'b0};
             end
             R_BG_REQ_HI: begin
                 vram_rd_o   = 1'b1;
-                vram_addr_o = {bg_tile_bank, (lcdc[4] ? 1'b0 : ~bg_tile_id[7]), bg_tile_id, bg_tile_row, 1'b1};
+                vram_addr_o = {bg_tile_bank, (line_lcdc[4] ? 1'b0 : ~bg_tile_id[7]), bg_tile_id, bg_tile_row, 1'b1};
             end
             default: begin end
         endcase
@@ -366,7 +381,7 @@ module gb_ppu_gbc (
         obj_bg_prio = 1'b0;
         obj_dmg_pal = 1'b0;
 
-        if (lcdc[1]) begin
+        if (line_lcdc[1]) begin
             for (int s = 0; s < 10; s++) begin
                 if (!obj_hit && (s < spr_count)) begin
                     if (({1'b0, px_x} + 9'd8 >= {1'b0, spr_x[s]}) &&
@@ -393,7 +408,7 @@ module gb_ppu_gbc (
         if (cgb_pal_written) begin
             if (!obj_hit)
                 use_obj = 1'b0;
-            else if (!lcdc[0])
+            else if (!line_lcdc[0])
                 use_obj = 1'b1; // CGB: LCDC.0=0 disables BG/Win master priority
             else if (bg_ci == 2'd0)
                 use_obj = 1'b1;
@@ -407,7 +422,7 @@ module gb_ppu_gbc (
             // DMG fallback palette mapping via BGP / OBP0 / OBP1
             logic [1:0] mapped_bg_ci;
             logic [1:0] mapped_obj_ci;
-            mapped_bg_ci  = lcdc[0] ? bgp[{bg_ci, 1'b0} +: 2] : 2'd0;
+            mapped_bg_ci  = line_lcdc[0] ? bgp[{bg_ci, 1'b0} +: 2] : 2'd0;
             mapped_obj_ci = obj_dmg_pal ? obp1[{obj_ci, 1'b0} +: 2] : obp0[{obj_ci, 1'b0} +: 2];
 
             use_obj   = obj_hit && (!(obj_bg_prio && (bg_ci != 2'd0)));
@@ -487,6 +502,12 @@ module gb_ppu_gbc (
             tmp_y              <= 8'd0;
             tmp_x              <= 8'd0;
             tmp_t              <= 8'd0;
+            line_lcdc          <= 8'd0;
+            line_scx           <= 8'd0;
+            line_scy           <= 8'd0;
+            line_wx            <= 8'd0;
+            line_window_enabled <= 1'b0;
+            oam_tall_sprites    <= 1'b0;
         end else if (!lcd_en) begin
             rstate             <= R_IDLE;
             win_line           <= 8'd0;
@@ -500,10 +521,18 @@ module gb_ppu_gbc (
             case (rstate)
                 R_IDLE: begin
                     if (start_oam_scan) begin
+                        oam_tall_sprites <= lcdc[2];
                         oam_idx   <= 6'd0;
                         spr_count <= 4'd0;
                         rstate    <= R_OAM_REQ_Y;
                     end else if (start_line_render) begin
+                        // Keep tile ID, attributes, row data and fine scroll in
+                        // the same coordinate system for this scanline.
+                        line_lcdc          <= lcdc;
+                        line_scx           <= scx;
+                        line_scy           <= scy;
+                        line_wx            <= wx;
+                        line_window_enabled <= lcdc[5] && (ly >= wy);
                         px_x               <= 8'd0;
                         fb_line_base       <= {ly, 7'd0} + {2'd0, ly, 5'd0}; // ly * 160
                         spr_idx            <= 4'd0;
@@ -511,12 +540,7 @@ module gb_ppu_gbc (
                         if (spr_count != 4'd0) begin
                             rstate <= R_SPR_REQ_LO;
                         end else begin
-                            cur_is_win    <= lcdc[5] && (ly >= wy) && (9'd7 >= {1'b0, wx});
-                            win_x         <= (wx <= 8'd7) ? (8'd7 - wx) : 8'd0;
-                            bg_px_in_tile <= (lcdc[5] && (ly >= wy) && (9'd7 >= {1'b0, wx}))
-                                             ? ((wx <= 8'd7) ? (3'd7 - wx[2:0]) : 3'd0)
-                                             : scx[2:0];
-                            rstate        <= R_BG_REQ_ID;
+                            rstate <= R_START_BG;
                         end
                     end
                 end
@@ -572,12 +596,7 @@ module gb_ppu_gbc (
                 R_SPR_CAP_HI: begin
                     spr_hi[spr_idx] <= vram_rdata_i;
                     if (spr_idx + 4'd1 >= spr_count) begin
-                        cur_is_win    <= lcdc[5] && (ly >= wy) && (9'd7 >= {1'b0, wx});
-                        win_x         <= (wx <= 8'd7) ? (8'd7 - wx) : 8'd0;
-                        bg_px_in_tile <= (lcdc[5] && (ly >= wy) && (9'd7 >= {1'b0, wx}))
-                                         ? ((wx <= 8'd7) ? (3'd7 - wx[2:0]) : 3'd0)
-                                         : scx[2:0];
-                        rstate        <= R_BG_REQ_ID;
+                        rstate <= R_START_BG;
                     end else begin
                         spr_idx <= spr_idx + 4'd1;
                         rstate  <= R_SPR_REQ_LO;
@@ -585,6 +604,13 @@ module gb_ppu_gbc (
                 end
 
                 // --- Mode 3 BG / Window Tile Fetch ---
+                R_START_BG: begin
+                    cur_is_win    <= line_window_enabled && (line_wx <= 8'd7);
+                    win_x         <= (line_wx <= 8'd7) ? (8'd7 - line_wx) : 8'd0;
+                    bg_px_in_tile <= (line_window_enabled && (line_wx <= 8'd7))
+                                     ? (3'd7 - line_wx[2:0]) : line_scx[2:0];
+                    rstate        <= R_BG_REQ_ID;
+                end
                 R_BG_REQ_ID: rstate <= R_BG_CAP_ID;
                 R_BG_CAP_ID: begin
                     bg_tile_id <= vram_rdata_i;
@@ -620,7 +646,7 @@ module gb_ppu_gbc (
                         logic [7:0] nx;
                         logic       n_is_win;
                         nx       = px_x + 8'd1;
-                        n_is_win = lcdc[5] && (ly >= wy) && ({1'b0, nx} + 9'd7 >= {1'b0, wx});
+                        n_is_win = line_window_enabled && ({1'b0, nx} + 9'd7 >= {1'b0, line_wx});
                         px_x     <= nx;
 
                         if (n_is_win && !cur_is_win) begin

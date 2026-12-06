@@ -224,6 +224,9 @@ module gb_gbc_core #(
     // Shared BRAMs: VRAM (16 KiB), WRAM (32 KiB), OAM (256 B)
     // -------------------------------------------------------------------------
     logic [7:0]  vram_cpu_out, wram_cpu_out, oam_cpu_out;
+    logic        ppu_vram_blocked, ppu_oam_blocked;
+    wire         vram_bus_access = vram_sel && (dma_bus_active || !ppu_vram_blocked);
+    wire         oam_bus_access = oam_sel && (dma_bus_active || !ppu_oam_blocked);
     logic        ppu_vram_rd;
     logic [13:0] ppu_vram_addr;
     logic [7:0]  ppu_vram_rdata;
@@ -239,8 +242,8 @@ module gb_gbc_core #(
         .dina  (8'h00),
         .douta (ppu_vram_rdata),
         .clkb  (clk_i),
-        .enb   (vram_sel && (bus_rd || bus_wr_pulse)),
-        .web   (vram_sel && bus_wr_pulse),
+        .enb   (vram_bus_access && (bus_rd || bus_wr_pulse)),
+        .web   (vram_bus_access && bus_wr_pulse),
         .addrb (vram_bram_addr),
         .dinb  (bus_wdata),
         .doutb (vram_cpu_out)
@@ -269,8 +272,8 @@ module gb_gbc_core #(
         .dina  (8'h00),
         .douta (ppu_oam_rdata),
         .clkb  (clk_i),
-        .enb   (oam_sel && (bus_rd || bus_wr_pulse)),
-        .web   (oam_sel && bus_wr_pulse),
+        .enb   (oam_bus_access && (bus_rd || bus_wr_pulse)),
+        .web   (oam_bus_access && bus_wr_pulse),
         .addrb (bus_addr[7:0]),
         .dinb  (bus_wdata),
         .doutb (oam_cpu_out)
@@ -349,7 +352,9 @@ module gb_gbc_core #(
         .vblank_irq_o   (vblank_irq),
         .stat_irq_o     (stat_irq),
         .hblank_pulse_o (ppu_hblank_pulse),
-        .in_hblank_o    (ppu_in_hblank)
+        .in_hblank_o    (ppu_in_hblank),
+        .cpu_vram_blocked_o (ppu_vram_blocked),
+        .cpu_oam_blocked_o  (ppu_oam_blocked)
     );
 
     // -------------------------------------------------------------------------
@@ -396,13 +401,13 @@ module gb_gbc_core #(
         end else if (bus_addr <= 16'h7FFF) begin
             bus_rdata = cartridge_data_i;
         end else if (vram_sel) begin
-            bus_rdata = vram_cpu_out;
+            bus_rdata = vram_bus_access ? vram_cpu_out : 8'hFF;
         end else if (cart_ram_sel) begin
             bus_rdata = (USE_MBC5 ? mbc5_ram_enabled : 1'b1) ? cart_ram_out : 8'hFF;
         end else if (wram_sel) begin
             bus_rdata = wram_cpu_out;
         end else if (oam_sel) begin
-            bus_rdata = oam_cpu_out;
+            bus_rdata = oam_bus_access ? oam_cpu_out : 8'hFF;
         end else if (io_sel) begin
             if (bus_addr[6:0] == 7'h00)
                 bus_rdata = {2'b11, joyp_sel, joyp_low4};

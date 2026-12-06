@@ -374,7 +374,11 @@ begin
 			Q       => ALU_Q,
 			F_Out   => F_Out);
 
-	Really_Wait <= not Wait_n and (Write_i or not NoRead_i);
+	-- In Game Boy mode the M1 bus fetch can overlap the previous opcode's
+	-- internal ALU controls. NoRead_i describes those controls, not the
+	-- opcode read that GBse has already put on the cartridge bus.
+	Really_Wait <= not Wait_n when Mode = 3 and MCycle = "001" and IntCycle = '0' and NMICycle = '0'
+		else not Wait_n and (Write_i or not NoRead_i);
 
 	ClkEn <= CEN and not BusAck;
 
